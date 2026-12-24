@@ -120,6 +120,8 @@ _CODE = re.compile(rf"""
 _SEVERAL = re.compile(r"\w,[ \t]*\w*$")                                  # user, password = "me", "..."
 _COMMA = re.compile(r"[ \t]*,[ \t]*(?=[rbuf]{0,2}[\"'])", re.IGNORECASE)
 _VERSION = re.compile(r"[~^]?\d+(?:\.\d+){1,3}(?![\w.])")
+_FINDING = re.compile(r"[./\\][^\s:]*:(?=[a-z0-9]+-)[a-z0-9-]+:$")         # src/app.py:private-key:378, as .gitleaksignore needs it
+_LINE_NUMBER = re.compile(r"\d{1,6}(?![\w-])")
 
 _KEY_MARK = re.compile(r"-----(BEGIN|END) [A-Z0-9 ]{0,30}PRIVATE KEY(?: BLOCK)?-----")
 _KEY_GAP = r"(?:[\s>|]|\\[rnt]|E[ ]{2,8})*"                             # line ends, also written as \n; marks of a quotation and of pytest
@@ -180,7 +182,7 @@ class _Place:
         opening = _OPENING.search(word) if plain else None
         self.text = text
         self.name = re.split(r"\W", word)[-1] + name
-        self.forms = (_FIXED, _CODE, _VERSION) if _PACKAGE.search(word) else (_FIXED, _CODE)
+        self.forms = (_FIXED, _CODE, *[_VERSION] * bool(_PACKAGE.search(word)), *[_LINE_NUMBER] * bool(_FINDING.search(word + head[0])))
         self.several = head[0].rstrip().endswith("=") and bool(_SEVERAL.search(before))
         self.inside = _INSIDE[opening[0][0]] if opening else None
         self.line = alone and phrase and text[at - 1] in " \t"      # `password: correct horse`; a token has no spaces

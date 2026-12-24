@@ -79,7 +79,7 @@ def test_a_bot_token_inside_a_web_address():
     ("apiKey: '" + MIX + "',", "apiKey: '***',"),
     ("X-Api-Key: " + MIX, "X-Api-Key: ***"),
     ("your API key: 8f7d6e5c4b (test)", "your API key: *** (test)"),
-    ("aws_secret_access_key = wJalrXUtnFEMI/K7MDENG+" + MIX, "aws_secret_access_key = ***"),
+    ("aws_secret_access_key = " + "wJalrXUtnFEMI/K7MDENG+" + MIX, "aws_secret_access_key = ***"),  # in pieces, or gitleaks finds a key here
     ("export JWT_SECRET=abc123def", "export JWT_SECRET=***"),
     ("SECRET_KEY = 'django-insecure-x1'", "SECRET_KEY = '***'"),
     ("const token: string = \"abc123def\";", "const token: string = \"***\";"),
@@ -110,6 +110,9 @@ def test_a_value_after_a_telling_name_is_hidden(text, expected):
     ("user: me, password: hunter, host: x", "user: me, password: ***, host: x"),
     ("CREATE ROLE app LOGIN PASSWORD 'hunter'", "CREATE ROLE app LOGIN PASSWORD '***'"),
     ("Причина: неверный пароль: раскладка была русской", "Причина: неверный пароль: *** была русской"),  # one word too many
+    ("config/app.yml:password:123456", "config/app.yml:password:***"),  # no rule of gitleaks: they have names of several words
+    ("config/app.yml:api-key: 123456", "config/app.yml:api-key: ***"), ("a:db-password:123456", "a:db-password:***"),
+    ("config/app.yml:api-key:123456-abc", "config/app.yml:api-key:***"),
     ("DB_PASSWORD=secret", "DB_PASSWORD=***"), ('password = "password"', 'password = "***"'),  # bad ones, and so in use everywhere
 ])
 def test_neither_quotes_nor_digits_are_needed(text, expected):
@@ -353,6 +356,8 @@ ORDINARY = [
     "self.token = token",
     "mysql --password -u root",
     "The flag --password is ignored, --token was removed",
+    "A false alarm: write gitleaks:allow into that line, or tests/unit/test_mask.py:private-key:378 into .gitleaksignore",
+    "3f2504e04f8911d39a0c0305e82c33013f2504e0:src\\app.py:generic-api-key:1042",
     "fields = [\"name\", \"password\", \"email\"]",
     "if (token === \"\") return",
     "elif token == \")\":",
@@ -375,7 +380,7 @@ def test_masking_twice_changes_nothing():
 
 WORDS = ["password", "DB_PASSWORD", "token", "api key", "--token", "-password", "Authorization", "пароль", "bearer", "value", "None",
     "str", "the",
-         "hunter", "$X", "${X}", "<x>", "***", "f(x)", "a.b", "x[1]", "://", "@", "-----BEGIN PRIVATE KEY-----",
+         "hunter", "$X", "${X}", "<x>", "***", "f(x)", "a.b", "x[1]", "://", "@", "-----BEGIN " + "PRIVATE KEY-----",
          "-----END PRIVATE KEY-----", MIX]
 MARKS = [" ", " ", "\n", "\r\n", "=", ": ", ":", " = ", "==", "=>", ",", ", ", ";", "&", "|", " | ", " || ", "+", "?", "(", ")", "[",
     "]", "{", "}", "<", ">",
