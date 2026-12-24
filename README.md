@@ -68,10 +68,10 @@ Graphify и `uv` остаются: ими могут пользоваться д
 
 | IDE | Последний живой запуск |
 |---|---|
-| Claude Code | 2026-12-24, Claude Code 2.1.357, Windows |
-| Codex | 2026-12-24, Codex CLI 0.180.0, Windows |
+| Claude Code | 2026-12-24, Claude Code 2.1.357, Windows, Linux |
+| Codex | 2026-12-24, Codex CLI 0.180.0, Windows, Linux |
 | Cursor | вживую не проверена |
-| OpenCode | 2026-12-24, OpenCode 2.6.7 / 1.19.6, Windows |
+| OpenCode | 2026-12-24, OpenCode 2.6.7 / 1.19.6, Windows, Linux |
 
 Запускались настоящие программы, но в терминале и с подставной моделью, которая отвечает по сценарию. «Не проверена» значит, что подключение написано по документации.
 

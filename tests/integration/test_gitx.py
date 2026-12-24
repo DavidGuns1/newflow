@@ -879,7 +879,8 @@ def test_nothing_stands_for_an_empty_tree(project):
     """A request in a repository without commits has the base ""."""
     assert gitx.files(project, "") == {}
     assert gitx.read(project, "", "src/app.py") is None
-    assert gitx.diff(project, "", "HEAD") == [FileDiff("src/app.py", None, "A", frozenset({1, 2}), 0, False)]
+    for name in ("HEAD", gitx.head(project)):
+        assert gitx.diff(project, "", name) == [FileDiff("src/app.py", None, "A", frozenset({1, 2}), 0, False)]
 
 
 def test_an_unknown_tree_is_an_error_and_not_a_missing_file(project):
