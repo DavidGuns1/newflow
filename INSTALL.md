@@ -4,7 +4,7 @@ For the AI that was given this link. Do all steps yourself, in the folder of the
 
 ## 1. The program
 
-git 2.34 or newer must be there. PowerShell:
+git 2.34 or newer must be there. Missing? `winget install Git.Git` on Windows, `xcode-select --install` on macOS. PowerShell:
 
 ```powershell
 uv --version   # fails? powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"

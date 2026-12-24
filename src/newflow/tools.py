@@ -119,8 +119,12 @@ def python_tool(name: str) -> list[str]:
     A tool that is on this computer already runs without the network. By itself uv asks again after ten minutes, also for an exact
     version, and gives up when nobody answers.
     """
+    import sysconfig
+
     pin = pins()["python"]
     start, tool = [uv(), "tool", "run"], ["--exclude-newer", pin["before"], "--from", f"{name}=={pin[name]}"]
+    if name == "semgrep" and sys.platform == "win32" and sysconfig.get_platform() == "win-arm64":
+        tool = ["--python", "cpython-3.13-windows-x86_64", *tool]  # it is not made for this processor, but Windows runs the usual one too
     here = proc.run([*start, "--offline", *tool, "python", "-c", ""], Path.home(), timeout=60).code == 0
     return [*start, *(["--offline"] if here else []), *tool, name]
 

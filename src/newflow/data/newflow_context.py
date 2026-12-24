@@ -30,6 +30,7 @@ LOG = (HERE / "log").open("a", encoding="utf-8")
 ASK = (HERE / "ask").open("wb", buffering=0)  # the number of the newest question to all measured programs
 NUMBERS = itertools.count(1)
 ASKING = threading.Lock()
+HANGING: set[Path] = set()  # programs that gave no answer in their time: nobody waits for them again
 if sys.platform != "win32":  # with one of these a program ends, or the starter of a program that is stopped harder then
     ENDS = [(number,) for number in (signal.SIGKILL, signal.SIGTERM, signal.SIGINT, signal.SIGQUIT, signal.SIGHUP)]
 
@@ -174,12 +175,13 @@ def ask_for_last_lines() -> None:
         number = b"%d" % next(NUMBERS)
         ASK.seek(0)
         ASK.write(number)
-        waiting = list(HERE.glob("alive-*"))
+        waiting = [file for file in HERE.glob("alive-*") if file not in HANGING]
         for _ in range(500):  # 5 seconds, for a program that hangs. Counted, because a test may have replaced the clock
             waiting = [file for file in waiting if silent(file, number)]
             if not waiting:
                 break
             sleep(0.01)
+        HANGING.update(waiting)
 
 
 def silent(file: Path, number: bytes) -> bool:

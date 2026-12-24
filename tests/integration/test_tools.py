@@ -6,6 +6,7 @@ import os
 import platform
 import re
 import sys
+import sysconfig
 import tarfile
 import zipfile
 from pathlib import Path
@@ -127,6 +128,17 @@ def test_an_intel_mac_gets_the_last_semgrep_that_is_made_for_it(monkeypatch, mac
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(os, "uname", lambda: SimpleNamespace(machine=machine), raising=False)
     assert tools.pins()["python"] == {**pins["python"], "semgrep": pins[place]["semgrep"]}
+
+
+@pytest.mark.parametrize(("name", "processor", "python"), [("semgrep", "win-arm64", ["--python", "cpython-3.13-windows-x86_64"]),
+                                                           ("semgrep", "win-amd64", []), ("ruff", "win-arm64", [])])
+def test_semgrep_on_windows_with_an_arm_processor_is_the_usual_one(only, monkeypatch, name, processor, python):
+    program(only, "uv")
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sysconfig, "get_platform", lambda: processor)
+    pins = tools.pins()["python"]
+    expected = ["tool", "run", "--offline", *python, "--exclude-newer", pins["before"], "--from", f"{name}=={pins[name]}", name]
+    assert tools.python_tool(name)[1:] == expected
 
 
 def test_a_tool_that_is_on_this_computer_needs_no_network(only):

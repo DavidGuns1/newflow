@@ -222,6 +222,34 @@ def test_a_program_that_copies_itself_or_closes_every_file(root):
     assert set(range(2, 13)) <= run.executed["closes.py"]  # not surely what came after its pause: nobody can ask this one
 
 
+@pytest.mark.skipif(proc.WINDOWS, reason="no signal there holds a program")
+def test_a_program_that_hangs_is_waited_for_once(root):
+    """And not at the end of every other one: a suite stops hundreds of them."""
+    write(root, server="""
+        import time
+        print("ready", flush=True)
+        time.sleep(600)
+    """, test_a="""
+        import os, signal, subprocess, sys, time
+
+        def started():
+            server = subprocess.Popen([sys.executable, "server.py"], stdout=subprocess.PIPE)
+            assert server.stdout.readline().strip() == b"ready"
+            return server
+
+        def test_stops():
+            hangs, others = started(), [started() for _ in range(3)]
+            os.kill(hangs.pid, signal.SIGSTOP)
+            began = time.monotonic()
+            for other in others:
+                other.kill()
+            assert 4 < time.monotonic() - began < 9
+            hangs.kill()
+    """)
+    run = start(root, coverage=True)
+    assert [case.message for case in run.cases] == [""]
+
+
 def test_a_program_that_ends_by_itself_notices_nothing(root, period):
     data = period(600)  # whoever waits for the thread now waits for ten minutes
     write(root, own__sitecustomize="import builtins\nbuiltins.own = 'loaded'\n", program="""

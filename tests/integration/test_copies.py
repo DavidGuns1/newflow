@@ -488,7 +488,7 @@ def test_a_suite_in_the_copy_keeps_its_own_settings(project: Path) -> None:
     with copies.copy(project, gitx.work_tree(project)) as copy:
         run = copy.run(suite, timeout=60)
         assert run.ok, run.output
-        assert run.output.startswith("['helpers', ") and repr(str(copy.path)) in run.output
+        assert "'helpers', " in run.output.partition(repr(str(copy.path)))[0]  # a run around this test puts its own folder first
         assert run.output.rstrip().endswith(f"test {copy.path / 'src'}")
 
 
