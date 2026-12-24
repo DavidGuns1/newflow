@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from newflow import __version__, cli, ides, tokens
+from newflow.checks import contract
 from newflow.install import installer
 
 ROOT = Path(__file__).parents[2]
@@ -48,6 +49,16 @@ def test_the_necessary_commands_are_named():
 def test_the_ai_knows_before_its_first_test_what_will_be_asked():
     """A real model wrote one good test for a repair, of the wrong kind, and heard that only from the first `newflow done`."""
     assert "unit tests execute the changed lines, integration and e2e tests reach each changed file" in BLOCK
+
+
+def test_the_examples_of_interfaces_are_good_as_they_stand():
+    """Asked to describe every new command there, a real model guessed names, twice out of twice, and lost a run of the checks each time.
+    The code itself has the description; a line is for what a script does not see."""
+    for text in (BLOCK, NEXT):
+        lines = re.findall(r'`("[^"`]+" = [^`]+)`', text)
+        found = contract.snapshot({contract.MANUAL: "\n".join(lines).encode()}.get, [])
+        assert lines and contract.UNREADABLE not in {entry.kind for entry in found.values()}, found
+    assert "docstring, help text or a comment above it" in BLOCK
 
 
 def test_a_copy_for_reading_does_not_stay_in_the_project():
