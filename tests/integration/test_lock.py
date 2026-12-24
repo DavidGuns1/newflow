@@ -110,7 +110,7 @@ def test_one_edit_costs_few_processes(chat, git_calls):
     """Each takes 30 ms, and at times seconds: the number is what the lock can keep small."""
     chat.edit("src/app.py")
     assert chat.stop()
-    assert len(git_calls) <= 14
+    assert len(git_calls) <= 10
 
 
 def test_documentation_and_ignored_files_need_no_record(chat):

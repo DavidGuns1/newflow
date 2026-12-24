@@ -147,7 +147,7 @@ def put(project: Path, adapter: Any) -> None:
         textio.write_text(project / piece.path, text)
 
 
-def until(ready: Callable[[], Any], seconds: float = 90) -> None:
+def until(ready: Callable[[], Any], seconds: float = 300) -> None:
     end = time.monotonic() + seconds
     while not ready():
         assert time.monotonic() < end, "it did not happen in time"

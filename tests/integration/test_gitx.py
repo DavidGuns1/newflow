@@ -851,6 +851,30 @@ def test_files_and_read(project):
     assert gitx.read(project, "HEAD", "src/app.py") == before
 
 
+def test_git_is_asked_once_about_the_same_content(project, started):
+    first = gitx.head(project)
+    write(project, "b.py", "x = 1\n")
+    tree = gitx.work_tree(project)
+    started.clear()
+    for _ in range(2):  # whoever got the first answer may do with it what they want
+        gitx.files(project, tree).clear()
+        gitx.diff(project, first, tree).clear()
+    assert len(started) == 2
+    assert ([diff.path for diff in gitx.diff(project, first, tree)], {*gitx.files(project, tree)}) == (["b.py"], {"b.py", "src/app.py"})
+
+
+def test_a_name_is_looked_up_every_time(project):
+    """HEAD is another commit a moment later."""
+    assert (gitx.diff(project, "HEAD", gitx.work_tree(project)), {*gitx.files(project, "HEAD")}) == ([], {"src/app.py"})
+    write(project, "b.py", "x = 1\n")
+    save(project)
+    assert [diff.path for diff in gitx.diff(project, "HEAD~1", "HEAD")] == ["b.py"]
+    write(project, "c.py", "x = 1\n")
+    save(project)
+    assert [diff.path for diff in gitx.diff(project, "HEAD~1", "HEAD")] == ["c.py"]
+    assert {*gitx.files(project, "HEAD")} == {"b.py", "c.py", "src/app.py"}
+
+
 def test_nothing_stands_for_an_empty_tree(project):
     """A request in a repository without commits has the base ""."""
     assert gitx.files(project, "") == {}

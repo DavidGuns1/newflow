@@ -11,7 +11,7 @@ import threading
 import time
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 from newflow import proc, textio
@@ -27,6 +27,8 @@ NO_ADVICE = ("-c", "advice.graftFileDeprecated=false")  # GIT_GRAFT_FILE, see `_
 # For our copy of the index: git looks at every file itself, and no program of the project tells it what changed or rewrites the copy
 OUR_INDEX = tuple(part for setting in ("core.safecrlf=false", "core.splitIndex=false", "core.ignoreStat=false", "core.trustCtime=true",
                                        "core.checkStat=default", "core.fsmonitor=", "core.hooksPath=/dev/null") for part in ("-c", setting))
+# The tree without files, by the length of the ids that the repository uses. Git knows it without having stored it
+EMPTY = {40: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", 64: "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321"}
 # What matters in a patch without context lines; the lines of the content itself begin with + or -
 PATCH = re.compile(rb"^(?:(diff --git )|(Binary files )|@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@)", re.MULTILINE)
 Patch = tuple[set[int], int, bool]  # of one file: numbers of the added lines, number of removed lines, binary
@@ -69,6 +71,11 @@ def rebasing(root: Path) -> bool:
 
 def main_branch(root: Path) -> str:
     """What the settings that count say, else what git says by itself, else the current branch."""
+    return _main(root)[0]
+
+
+def _main(root: Path) -> tuple[str, list[str]]:
+    """The main branch, and the refs of it that exist: here, on the server."""
     from newflow import config  # late: hooks count milliseconds
 
     refs = _refs(root, f"{SERVER}HEAD", *_both("main"), *_both("master"))
@@ -77,7 +84,10 @@ def main_branch(root: Path) -> str:
         refs = _refs(root, *_both(own))
     own = own or next((name for name in ("main", "master") if any(ref in refs for ref in _both(name))), "")
     text = _ruled(root, SETTINGS, [ref for ref in _both(own) if ref in refs])
-    return (config.parse(text).main if text is not None else "") or own or branch(root) or "main"
+    name = (config.parse(text).main if text is not None else "") or own or branch(root) or "main"
+    if name != own:
+        refs = _refs(root, *_both(name))
+    return name, [ref for ref in _both(name) if ref in refs]
 
 
 def ruled(root: Path, path: str, commit: str = "") -> str | None:
@@ -149,7 +159,17 @@ def read(root: Path, tree: str, path: str) -> bytes | None:
 
 def diff(root: Path, old: str, new: str) -> list[FileDiff]:
     """What changed between two trees or commits; "" is the empty tree. Settings and attributes do not change the answer."""
-    empty = _empty_tree(root)
+    return list((_diff if _whole(old, new) else _diff.__wrapped__)(root, old, new))
+
+
+def _whole(*names: str) -> bool:
+    """Whole ids name the same content for ever, so nobody has to ask git twice about them. A name like HEAD moves."""
+    return all(re.fullmatch("|[0-9a-f]{40}|[0-9a-f]{64}", name) for name in names)
+
+
+@lru_cache(4)
+def _diff(root: Path, old: str, new: str) -> tuple[FileDiff, ...]:
+    empty = EMPTY[len(old or new)] if old + new and _whole(old, new) else git(root, "hash-object", "-t", "tree", "--stdin")
     args = ("diff-tree", "-r", "-M", "-z", "--raw", "-p", "-U0", "--ignore-submodules=none", old or empty, new or empty)
     # GIT_ATTR_SOURCE (since git 2.41) switches .gitattributes off; for whatever else hides lines there is `_hidden_lines`
     out = _output(root, args, env={"GIT_ATTR_SOURCE": empty, "GIT_DIFF_OPTS": ""})
@@ -168,7 +188,7 @@ def diff(root: Path, old: str, new: str) -> list[FileDiff]:
             changes.append(change)
             blobs.append((old_blob.decode(), new_blob.decode()) if has_lines else None)
     patches = _hidden_lines(root, blobs, _patches(patch))
-    return list({
+    return tuple({
         path: FileDiff(path, old_path, status, frozenset(added), removed, binary) if has_lines
         else FileDiff(path, old_path, status, frozenset(), 0, True)
         for (path, old_path, status, has_lines), (added, removed, binary) in zip(changes, patches, strict=True)
@@ -222,7 +242,12 @@ def code_key(root: Path, tree: str) -> str:
 
 
 def _entries(root: Path, tree: str) -> dict[str, tuple[str, str]]:
-    """Path -> mode (file, program, link, submodule) and id."""
+    """Path -> mode (file, program, link, submodule) and id. To be read only: the next one who asks gets the same."""
+    return (_listed if _whole(tree) else _listed.__wrapped__)(root, tree)
+
+
+@lru_cache(4)
+def _listed(root: Path, tree: str) -> dict[str, tuple[str, str]]:
     listing = git(root, "ls-tree", "-r", "-z", "--full-tree", tree) if tree else ""
     entries = (entry.split("\t", 1) for entry in listing.split("\0") if entry)
     return {path: (about.split()[0], about.split()[2]) for about, path in entries}
@@ -303,9 +328,7 @@ def _refs(root: Path, *names: str) -> dict[str, str]:
 
 def _main_refs(root: Path) -> list[str]:
     """The main branch here and on the server, as far as they exist. None at all is an error, except before the first commit."""
-    name = main_branch(root)
-    refs = _refs(root, *_both(name))
-    found = [ref for ref in _both(name) if ref in refs]
+    name, found = _main(root)
     if not found and head(root) is not None:
         raise NewflowError(f"the main branch {name!r} does not exist here",
                            f"Fetch it, or correct `main` in {SETTINGS} where it counts: on the main branch, or in its first commit.")
@@ -407,11 +430,6 @@ def _commit_before_installation(root: Path, main: Sequence[str]) -> str | None:
 
 def _is_ancestor(root: Path, old: str, new: str) -> bool:
     return try_git(root, "merge-base", "--is-ancestor", old, new) is not None
-
-
-@cache
-def _empty_tree(root: Path) -> str:
-    return git(root, "hash-object", "-t", "tree", "--stdin")  # depends on the kind of ids the repository uses
 
 
 _reader: tuple[Path, subprocess.Popen[bytes]] | None = None

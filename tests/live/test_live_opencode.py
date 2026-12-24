@@ -22,6 +22,7 @@ REPLIES = {"start": {"context": "TOLD-AT-START"}, "after shell": {"context": "TO
            "failed shell": {"context": "TOLD-AFTER-FAILURE"}, "after edit": {"context": "TOLD-AFTER-EDIT"},
            "after search": {"context": "TOLD-AFTER-SEARCH"}, "stop": {"block": "GO-ON"}}
 PATCH = "*** Begin Patch\n*** Update File: src/app.py\n@@\n-    return a + b\n+    return b + a\n*** End Patch"
+SECONDS = 300  # its first start in a new home takes more than a minute on a slow Windows computer
 pytestmark = pytest.mark.live
 
 
@@ -72,7 +73,7 @@ def stops(standin):
 
 
 @contextmanager
-def serving(program, project, seconds=110):
+def serving(program, project, seconds=SECONDS):
     """A server that stays, as the window has it. `opencode run` with a server of its own closes before a return begins."""
     process = subprocess.Popen([proc.find(str(program), project, {}), "serve", "--port", "0"], cwd=project, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
@@ -94,7 +95,7 @@ def serving(program, project, seconds=110):
         process.wait(20)
 
 
-def post(url, body, seconds=100):
+def post(url, body, seconds=SECONDS):
     request = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=seconds) as answer:
         return json.loads(answer.read() or b"null")
@@ -108,7 +109,7 @@ def test_version_2(npm, standin, sandbox, project, tmp_path, quiet, monkeypatch)
     with running(script(project, "shell", "path"), tmp_path / "record.jsonl") as server:
         configure(sandbox, server.url)
         with serving(program, project) as url:
-            result = proc.run([str(program), "run", "--server", url, "--auto", "Fix the sum"], project, timeout=90)
+            result = proc.run([str(program), "run", "--server", url, "--auto", "Fix the sum"], project, timeout=SECONDS)
             assert result.code == 0, result.out
             until(lambda: len(stops(standin)) == 2, 30)
     check(standin.calls(), requests(tmp_path / "record.jsonl"), project, failed_edit=True)
@@ -156,7 +157,7 @@ def opencode(npm, sandbox, project, tmp_path, quiet, monkeypatch, request):
              lambda file, was, now: {"tool": "edit", "input": {path: str(project / file), "oldString": was, "newString": now}},
              lambda command: {"tool": "bash" if old else "shell", "input": {"command": command, "description": "x"}})
 
-    def run(script, ended, seconds=110):
+    def run(script, ended, seconds=SECONDS):
         with running(script(*tools), record) as server:
             configure(sandbox, server.url)
             with serving(program, project, seconds) as url:
@@ -196,7 +197,8 @@ def test_models_that_edit_with_patches(npm, standin, sandbox, project, tmp_path,
     for tool in ("apply_patch", "patch"):
         with running([[{"tool": tool, "input": {"patchText": PATCH}}], [{"text": "Done."}]], record) as server:
             configure(sandbox, server.url, "gpt-5")
-            result = proc.run([str(npm(package) / ".bin" / "opencode"), "run", *flags, "Fix the sum"], project, timeout=60)
+            result = proc.run([str(npm(package) / ".bin" / "opencode"), "run", *flags, "Fix the sum"], project, timeout=SECONDS)
+        assert result.code == 0, result.out
         offered = {item["function"]["name"] for row in requests(record) if row["kind"] == "main" for item in row["body"]["tools"]}
         if tool in offered:
             break

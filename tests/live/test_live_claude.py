@@ -4,6 +4,7 @@ uv run pytest tests/live -m live. Another version: change VERSION, delete the ol
 """
 
 import json
+import os
 
 import pytest
 
@@ -51,6 +52,9 @@ def heard(asked, *texts):
 
 
 def test_hooks_fire_and_their_answers_arrive(claude, standin, sandbox, project):
+    """Only the program for Windows has a tool for the search. On Linux and macOS its model uses `grep` in the shell."""
+    kind, tool, given = ("search", "Grep", {"pattern": "def add"}) if os.name == "nt" else (
+        "shell", "Bash", {"command": "grep -rn 'def add' src", "description": "look"})
     standin.plan(REPLIES)
     app = str(project / "src" / "app.py")
     asked = claude([call("Bash", command="echo привет", description="greet"),
@@ -59,21 +63,22 @@ def test_hooks_fire_and_their_answers_arrive(claude, standin, sandbox, project):
                     call("Edit", file_path=app, old_string="a + b", new_string="b + a"),
                     call("Write", file_path=str(project / "src" / "новый файл.py"), content="n = 1\n"),
                     call("Edit", file_path=app, old_string="not there", new_string="x"),
-                    call("Grep", pattern="def add"),
+                    call(tool, **given),
                     [{"text": "Done."}], [{"text": "Really done."}]], "--permission-mode", "bypassPermissions")
+    assert ("Grep" in {offered["name"] for offered in asked[0]["body"]["tools"]}) == (tool == "Grep")
     calls = standin.calls()
     events = [row["event"] for row in calls]
     assert [(event["kind"], event["tool"], event["first_stop"]) for event in events] == [
         ("start", "", True), ("after", "shell", True), ("failed", "shell", True), ("after", "edit", True), ("after", "edit", True),
-        ("after", "search", True), ("stop", "", True), ("stop", "", False)], "an edit that does not fit calls no hook"
+        ("after", kind, True), ("stop", "", True), ("stop", "", False)], "an edit that does not fit calls no hook"
     assert events[1]["command"] == "echo привет" and events[1]["seconds"] > 0
     assert "no-such-command" in events[2]["output"]
     assert [event["paths"] for event in events[3:5]] == [[app], [str(project / "src" / "новый файл.py")]]
-    assert events[5]["query"] == "def add"
+    assert "def add" in events[5]["query" if kind == "search" else "command"]
     assert {event["cwd"] for event in events} == {str(project)} and len({event["session"] for event in events}) == 1
     assert [row["kind"] for row in asked] == ["main"] * 9, "the return at the end made the model go on, once"
-    assert heard(asked, "TOLD-AT-START", "TOLD-AFTER-SHELL", "TOLD-AFTER-FAILURE", "TOLD-AFTER-EDIT", "TOLD-AFTER-SEARCH",
-                 "GO-ON") == [0, 1, 2, 4, 7, 8]
+    assert heard(asked, "TOLD-AT-START", "TOLD-AFTER-SHELL", "TOLD-AFTER-FAILURE", "TOLD-AFTER-EDIT", "GO-ON") == [0, 1, 2, 4, 8]
+    assert heard(asked, "TOLD-AFTER-SEARCH") == [7 if kind == "search" else None]
     compare(f"claude-{VERSION}.json", [{"payload": row["payload"]} for row in calls], project, sandbox)
 
 
