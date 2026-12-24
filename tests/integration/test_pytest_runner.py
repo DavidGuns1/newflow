@@ -533,6 +533,14 @@ def test_missing_packages_are_named_with_the_command_that_installs_them(root, co
     assert f'uv pip install --python {program} pytest "coverage>=7.10.3"' in run.broken
 
 
+def test_a_project_without_a_python_of_its_own_gets_one(root, monkeypatch):
+    """A real model was told to put pytest into the Python that every project of the computer uses. Settings may ask for just that."""
+    write(root, test_a="def test_a():\n    pass\n")
+    monkeypatch.setattr(proc, "run", lambda *args, **more: proc.Result(1, "No module named pytest", 0.1, False))
+    assert 'Run: uv venv, then uv pip install pytest "coverage>=7.10.3"' in start(root, python="").broken
+    assert start(root, python="python").broken.endswith('Run: uv pip install --python python pytest "coverage>=7.10.3"')
+
+
 def test_a_coverage_that_cannot_measure_other_processes_is_too_old(root):
     write(root, old__sitecustomize="import coverage\ncoverage.version_info = (7, 10, 2, 'final', 0)\n", test_a="def test_a():\n    pass\n")
     run = start(root, coverage=True, env={"PYTHONPATH": str(root / "old")})

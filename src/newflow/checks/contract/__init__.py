@@ -20,6 +20,7 @@ from functools import cache
 from importlib import import_module
 from pathlib import PurePosixPath
 
+from newflow.checks.changes import TOOL_FOLDERS
 from newflow.checks.report import Step
 
 MANUAL = ".newflow/contract/manual.toml"
@@ -28,7 +29,7 @@ MANUAL = ".newflow/contract/manual.toml"
 LANGUAGES = {".sql": "sql", ".prisma": "sql", ".py": "python", "pyproject.toml": "python",
              **dict.fromkeys((".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"), "javascript")}
 ASIDE = {"tests", "test", "__tests__", "e2e", "docs", "examples",
-         "node_modules", "vendor", "site-packages", ".venv", "venv", "dist", "build"}
+         "node_modules", "vendor", "site-packages", ".venv", "venv", "dist", "build", *TOOL_FOLDERS}
 NEXT_JS = re.compile(r"(?:^|(?<=/))(?:app/(?:.*/)?route|pages/api/.*)\.[jt]sx?$")  # folders are the address: app/docs/route.ts is /docs
 DESCRIBED = ("http", "cli")
 PARAMETER = re.compile(r"\{[^{}]*\}|<[^<>]*>|\[\[?[^\[\]]*\]\]?|(?<=/):\w+")  # {id}, <int:id>, [id], [[...id]], :id
@@ -79,7 +80,7 @@ def unsure(path: str, line: int, name: str, reason: str) -> tuple[str, Entry]:
 
 
 def _aside(path: PurePosixPath) -> bool:
-    """Tests, documentation and code of others: nobody relies on them through this project."""
+    """Tests, documentation, settings of tools and code of others: nobody relies on them through this project."""
     name, folders = path.name, NEXT_JS.sub("", str(path)).split("/")[:-1]
     return (not ASIDE.isdisjoint(folders) or name.startswith("test_") or name in ("tests.py", "conftest.py")
             or path.stem.endswith(("_test", ".test", ".spec", ".min", ".d")))

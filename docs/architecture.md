@@ -234,7 +234,7 @@ class Change:
     kind: str       # code | style | markup | settings | migration | test | types | deletion | moved | deps | asset | service | docs | comments | unknown
     language: str   # python | javascript | typescript | other | ""
     lines: frozenset[int]
-    tests: tuple[str, ...] = ()               # "removed: path::name", "disabled: ...", "rewritten: ..."
+    tests: tuple[str, ...] = ()               # "removed: path::name", "disabled: ...", "rewritten: ...", "added: ..."
 def collect(root: Path, old: str, new: str, cfg: Config) -> list[Change]
 
 # checks/plan.py
@@ -286,7 +286,7 @@ class Report:
 
 Order: `static`, `unit`, `integration`, `contract`, `proof`, `e2e`, `mutation`. The first step that fails ends the run, and it lists all its failures.
 
-- `static`: findings of every analyser minus `baseline.json`. A finding is identified by tool, rule, path and the text of its line, so moved lines are not new. An analyser that did not run is a failure, never a pass. An error in a line that the change did not touch may come from a newer analyser or library: then the same analysers look at the code before the change in a copy, and what they find there too is old. Not when the change brings other packages, for those may have caused it. A renamed file keeps its old errors. Keys are never old. Comments and settings that keep an analyser silent hold nobody, but the report names them. semgrep starts its core for every file of rules, so it gets those of a language as one JSON file (`tools.in_one_file`), and a rule that forbids what `npm install` writes is left out (`NOT_USED`).
+- `static`: findings of every analyser minus `baseline.json`. A finding is identified by tool, rule, path and the text of its line, so moved lines are not new. An analyser that did not run is a failure, never a pass. Rules that fire wherever a thing is used at all (`random`, `path.join`) mark a place and no mistake: they are left out, measured on known projects (`analysers.NOT_USED`). Those of semgrep that are meant for an audit and, as their authors say, seldom right (`csv.writer`) hold nobody (`Finding.holds`): a note names their places in the lines of the change. A program that had no time left gets the hint that the computer may be busy (`proc.BUSY`), for any other one would send the AI to code or settings that are right. An error in a line that the change did not touch may come from a newer analyser or library: then the same analysers look at the code before the change in a copy, and what they find there too is old. Not when the change brings other packages, for those may have caused it. A renamed file keeps its old errors. Keys are never old. Comments and settings that keep an analyser silent hold nobody, but the report names them. semgrep starts its core for every file of rules, so it gets those of a language as one JSON file (`tools.in_one_file`), and a rule that forbids what `npm install` writes is left out (`NOT_USED`).
 - `unit`, `integration`, `e2e`: at least one test passed, none failed that did not fail before the installation, and the changed lines were executed as the design demands. A test id listed under two levels is a failure.
 - `contract`: the interface of the old and the new tree is computed the same way and compared; tests of the level pass.
 - `proof`: `fix` and `feature`: old sources, new tests, at least one test must fail that passes with the new sources. One from the baseline counts too: it was mended. `refactor`: all tests pass on the old sources too, and the interface is unchanged.

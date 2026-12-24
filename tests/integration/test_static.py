@@ -8,12 +8,13 @@ import subprocess
 import sys
 import threading
 import time
+import tomllib
 from pathlib import Path
 
 import pytest
 
 from newflow import paths, proc, textio, tools
-from newflow.checks import baseline, static
+from newflow.checks import analysers, baseline, static
 from newflow.checks import gitleaks as looking
 from newflow.checks.analysers import NOT_USED, Finding
 from newflow.config import Analyser, Config
@@ -310,6 +311,18 @@ def test_an_analyser_that_did_not_run_is_a_failure_with_its_reason(project, prog
         baseline.make(project, config(tool))
 
 
+@pytest.mark.parametrize("tool", ["ruff", "mypy", "semgrep", "gitleaks", "eslint", "tsc", "command"])
+def test_who_had_no_time_left_is_not_sent_to_the_settings(project, programs, monkeypatch, tool):
+    """The computer was busy, and the report said that the first use needs the internet or that the settings leave out a file."""
+    programs[tool] = answer(124)
+    monkeypatch.setattr(analysers, "LONGEST", 0.5)
+    analyser = Analyser(tool, command=python("import time; time.sleep(60)") if tool == "command" else "")
+    [failure] = static.run(project, Config(static=(analyser,)), baseline.load(None)).failures
+    assert re.match(rf"{tool} checked nothing: it did not end within \d s\n{proc.BUSY} ", failure)
+    assert "internet" not in failure and "npm install" not in failure
+    assert tool == "command" or tool in programs["calls"][-1][:3], "nobody waits as long a second time"
+
+
 @pytest.mark.parametrize("report", ["", "[{}]", '{"a": 1}', "[1]", "null"])
 def test_a_report_of_another_form_is_a_failure(project, programs, report):
     def said(command, cwd, env):
@@ -521,7 +534,9 @@ def test_ruff_takes_the_rules_of_the_project_when_it_has_some(project, programs)
     command = programs["calls"][-1]
     assert "--isolated" in command
     assert option(command, "--select") == "E9,F,B,S"
-    assert option(command, "--ignore") == "S101"  # `assert` is what a pytest test consists of
+    assert option(command, "--ignore") == "S101,S310,S311,S603,S607"  # they fire wherever such a function is used at all
+    calls = tomllib.loads(option(command, "--config"))["lint"]["flake8-bugbear"]["extend-immutable-calls"]
+    assert {"fastapi.Depends", "typer.Option"} <= set(calls)
     write(project, "web/pyproject.toml", "[project]\nname = 'x'\n\n[tool.ruff.lint]\nselect = ['E']\n")
     static.findings(project, [Analyser("ruff"), Analyser("ruff", cwd="web")])
     assert ["--isolated" in call for call in programs["calls"][-2:]].count(True) == 1
@@ -650,11 +665,33 @@ def semgrep(results=(), errors=(), scanned=("src/app.py",)):
     return said
 
 
+def place(rule, **metadata):
+    return {"check_id": f"C.Users.anna..newflow.library.semgrep.{RULES}.{rule}",
+            "path": "src\\app.py" if os.name == "nt" else "src/app.py", "start": {"line": 2, "col": 5},
+            "extra": {"message": "Dangerous.", "severity": "ERROR", **({"metadata": metadata} if metadata else {})}}
+
+
+def test_rules_that_mark_a_place_and_no_mistake_are_left_out(project, programs):
+    """A real model gave up CSV, which its owner can open in a spreadsheet, because a rule fires at every `csv.writer`."""
+    weak, sure = {"subcategory": ["audit"], "confidence": "LOW"}, {"subcategory": ["audit"], "confidence": "MEDIUM"}
+    programs["semgrep"] = semgrep([place("a.csv", **weak), place("a.jwt", **sure), place("a.sql", subcategory=["vuln"], confidence="LOW"),
+                                   *(place(rule, subcategory=["vuln"], confidence="HIGH") for rule in NOT_USED)])
+    assert sorted(finding.rule for finding in static.findings(project, [Analyser("semgrep")])) == ["a.jwt", "a.sql"]
+    assert step(project, "semgrep").notes == ["look whether these places are mistakes, most are not: src/app.py:2 csv"]
+
+
+def test_a_place_worth_a_look_is_named_only_where_the_change_has_written(project, programs):
+    programs["semgrep"] = semgrep([place("a.csv", subcategory=["audit"], confidence="LOW")])
+    result = static.run(project, config("semgrep"), baseline.load(None), "HEAD")
+    assert (result.failures, result.notes, result.facts) == ([], [], {"found": {"semgrep": 0}, "known": 0})
+    write(project, "src/app.py", "def f(a, b):\n    return b + a\n")
+    result = static.run(project, config("semgrep"), baseline.load(None), "HEAD")
+    assert (result.failures, len(result.notes)) == ([], 1)
+    assert baseline.make(project, config("semgrep"))["findings"] == []
+
+
 def test_semgrep_rules_have_the_same_name_on_every_computer(project, programs):
-    programs["semgrep"] = semgrep([{"check_id": f"C.Users.anna..newflow.library.semgrep.{RULES}.{rule}",
-                                    "path": "src\\app.py" if os.name == "nt" else "src/app.py", "start": {"line": 2, "col": 5},
-                                    "extra": {"message": "Dangerous.", "severity": "ERROR"}}
-                                   for rule in ("python.lang.security.audit.shell-true", *NOT_USED)])
+    programs["semgrep"] = semgrep([place("python.lang.security.audit.shell-true")])
     assert static.findings(project, [Analyser("semgrep")]) == [
         Finding("semgrep", "python.lang.security.audit.shell-true", "src/app.py", 2, "return a + b", "Dangerous.")]
 

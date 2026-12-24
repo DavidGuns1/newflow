@@ -31,6 +31,8 @@ BATCH_LIMIT = 7500  # cmd.exe stops at 8191 characters, and the file adds its ow
 STOP_SECONDS = 60  # for processes that were stopped to be cleared away
 PS = "/bin/ps"  # with its place: a hook may have a PATH without the programs of the system
 SLACK = 2.0  # seconds between two ways to ask when something was: `ps` tells no parts of one
+# The hint for who had no time left: any other one would send somebody to code or settings that are right
+BUSY = "The computer may be busy with other work: then repeat it later, nothing has to be changed for that."
 
 
 @dataclass(frozen=True)

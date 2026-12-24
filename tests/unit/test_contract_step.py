@@ -52,6 +52,12 @@ def test_an_empty_snapshot_does_not_look_like_a_success():
     assert ".newflow/contract/manual.toml" in result.notes[0]
 
 
+def test_settings_of_a_tool_are_no_interface_of_the_project():
+    """The report of a project in Python counted three entries in JavaScript: the plugin that the kit itself had brought."""
+    files = dict.fromkeys((".opencode/plugins/newflow.js", ".storybook/main.js", "src/a.js"), b"export const a = 1\n")
+    assert {entry.where.partition(":")[0] for entry in snapshot(files.get, files).values()} == {"src/a.js"}
+
+
 def test_a_new_route_without_a_description_is_named_with_the_places_for_it():
     result = step({}, {"http POST /orders": route(about="")})
     assert not result.ok

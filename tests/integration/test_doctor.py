@@ -402,7 +402,7 @@ def test_a_lock_file_names_what_will_be_there(healthy, lock, fix):
 
 
 @pytest.mark.parametrize(("says", "code", "state", "fix"), [
-    ("pytest-9.2.0 coverage-7.10.3", 0, "ok", ""), ("pytest-9.2.0", 0, "fail", "uv pip install"), ("", 9, "fail", "uv venv")])
+    ("pytest-9.2.0 coverage-7.10.3", 0, "ok", ""), ("pytest-9.2.0", 0, "fail", "uv venv, then"), ("", 9, "fail", "uv venv, then")])
 def test_a_project_without_an_environment_uses_the_python_of_the_computer(healthy, tmp_path, monkeypatch, says, code, state, fix):
     """It is started once, and not in the project: a `json.py` there would run."""
     shutil.rmtree(healthy / ".venv")

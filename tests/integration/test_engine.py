@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from newflow import __version__, config, gitx, paths, textio
+from newflow import __version__, config, gitx, paths, proc, textio
 from newflow.checks import engine, mutation, proof, runners, static
 from newflow.checks.report import ORDER, Report, Request, Step, render
 from newflow.checks.runners import Case, TestRun
@@ -417,7 +417,7 @@ def test_weaker_rules_do_not_count_and_only_the_owner_allows_them(shop):
 def test_what_keeps_analysers_and_tests_silent_is_named_and_holds_nobody(shop):
     report = shop.check({PATH: f"{MORE}ONE = 1  # noqa: E501\n", "pyproject.toml": "[tool.pytest]\naddopts = '-k a'\n"})
     assert report.ok and f"{PATH}:{MORE.count(chr(10)) + 1}: silences an analyser: # noqa: E501" in report.steps[0].notes
-    assert report.test_changes == ["rewritten: pyproject.toml::tool.pytest"]
+    assert report.test_changes == ["added: pyproject.toml::tool.pytest"]
 
 
 @pytest.mark.parametrize("changed", [replace(KIT, main="other"), replace(KIT, unit=())])
@@ -486,6 +486,7 @@ def test_the_end_of_the_time_is_said_clearly(shop):
     shop.commit({config.FILE: config.dumps(replace(KIT, limits=Limits(minutes=0)))})
     name, said = last(shop.check({PATH: NEW}))
     assert name == "unit" and "limits.minutes = 0" in said and "newflow pause" in said and shop.asked == []
+    assert proc.BUSY in said, "else an AI mends tests that are right"
 
 
 def test_the_end_of_the_time_is_not_hidden_behind_other_failures(shop, monkeypatch):

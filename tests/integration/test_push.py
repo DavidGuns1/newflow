@@ -59,15 +59,15 @@ def looked(monkeypatch):
             rows = [{"RuleID": "fake", "File": name, "StartLine": number, "EndLine": number, "Commit": ""}
                     for name, content in files.items() for number, line in enumerate(content.split(b"\n"), 1) if b"KEY-" in line]
             Path(given["--report-path"]).write_text(json.dumps(rows), encoding="utf-8")
-            return proc.Result(seen["code"], seen["out"], 0.0, False)
+            return proc.Result(seen["code"], seen["out"], 0.0, seen["code"] == 124)
         revisions = [part for part in given["--log-opts"].split(" ") if not part.startswith("--pretty")]
         if "--merges" in revisions:  # the second look
             Path(given["--report-path"]).write_text(json.dumps(seen["merges"]), encoding="utf-8")
-            return proc.Result(seen["code"], seen["out"], 0.0, False)
+            return proc.Result(seen["code"], seen["out"], 0.0, seen["code"] == 124)
         seen["commits"].append(git(Path(command[2]), "log", "--format=%H", *revisions).split())
         if seen["found"] is not None:
             Path(given["--report-path"]).write_text(json.dumps(seen["found"]), encoding="utf-8")
-        return proc.Result(seen["code"], seen["out"], 0.0, False)
+        return proc.Result(seen["code"], seen["out"], 0.0, seen["code"] == 124)
 
     monkeypatch.setattr(proc, "run", run)
     monkeypatch.setattr(tools, "gitleaks", lambda: Path("gitleaks"))
@@ -221,8 +221,9 @@ def test_a_large_file_that_nobody_looks_through_is_named(clone, looked, monkeypa
 ])
 def test_gitleaks_that_broke_off_has_found_nothing_out(clone, looked, answer):
     looked.update(answer)
-    with pytest.raises(NewflowError, match="nobody knows whether this gives away a key"):
+    with pytest.raises(NewflowError, match="nobody knows whether this gives away a key") as refused:
         going(clone, f"refs/heads/work {commit(clone, 'a.py')} refs/heads/work {NONE}")
+    assert (refused.value.hint == proc.BUSY) == (answer.get("code") == 124)
 
 
 def test_the_main_branch_of_the_server_gets_only_what_main_has_here(clone, looked):

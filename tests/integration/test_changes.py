@@ -373,7 +373,7 @@ def script(describe="describe", before="{}", it="it", b="1"):
     ("tests/test_a.py", python(), "def test_(:", ["rewritten: tests/test_a.py"]),
     ("tests/test_b.py", None, "@unittest.skip\ndef test_b(): pass\n", ["disabled: tests/test_b.py::test_b"]),
     ("conftest.py", "def a(): pass\n", "def a(): pass  # b\n", ["rewritten: conftest.py"]),
-    ("tests/conftest.py", None, "collect_ignore = ['a']\n", ["rewritten: tests/conftest.py"]),
+    ("tests/conftest.py", None, "collect_ignore = ['a']\n", ["added: tests/conftest.py"]),
     ("pytest.ini", "[pytest]\n", "[pytest]\naddopts = -k a\n", ["rewritten: pytest.ini"]),
     ("web/vitest.config.e2e.ts", "export default 1\n", "export default 2\n", ["rewritten: web/vitest.config.e2e.ts"]),
     ("tests/conftest.py", "import a\n", None, ["removed: tests/conftest.py"]),
@@ -382,13 +382,14 @@ def script(describe="describe", before="{}", it="it", b="1"):
     ("pyproject.toml", "[tool.pytest.ini_options]\na = 1\n", "[tool.pytest.ini_options]\na = 2\n",
      ["rewritten: pyproject.toml::tool.pytest"]),
     ("pyproject.toml", "[project]\nname = 'a'\n[tool.pytest]\na = 1\n", "[project]\nname = 'b'\n[tool.pytest]\na = 1\n", []),
+    ("pyproject.toml", "[project]\nname = 'a'\n", "[project]\nname = 'a'\n[tool.pytest]\na = 1\n", ["added: pyproject.toml::tool.pytest"]),
     ("tox.ini", "[tox]\n[pytest]\naddopts =\n    -q\n", "[tox]\n[pytest]\naddopts =\n    -q\n    -k a\n", ["rewritten: tox.ini::pytest"]),
     ("tox.ini", "[tox]\na = 1\n[pytest]\na = 1\n", "[tox]\na = 2\n[pytest]\n# why\na = 1\n", []),
     ("setup.cfg", "[a]\nb = 1\n[tool:pytest]\na = 1\n", "[a]\nb = 1\n", ["removed: setup.cfg::tool:pytest"]),
     ("tox.ini", "[pytest]\na = 1\n", None, ["removed: tox.ini::pytest"]),
-    ("package.json", '{"jest": {}}', '{"jest": {"testPathIgnorePatterns": ["a"]}}', ["rewritten: package.json::jest"]),
+    ("package.json", '{"jest": {}}', '{"jest": {"testPathIgnorePatterns": ["a"]}}', ["added: package.json::jest"]),
     ("package.json", '{"name": "a"}', '{"name": "b"}', []),
-    ("package.json", '{"name": "a"}', '{"name": "a"', ["rewritten: package.json::jest"]),
+    ("package.json", '{"name": "a"}', '{"name": "a"', ["added: package.json::jest"]),
     ("web/a.test.ts", script(), script(b="2"), ["rewritten: web/a.test.ts::a > b"]),
     ("web/a.test.ts", script(), script(before="{ a = 1 }").replace("'a'\n", "'b'\n", 1), ["rewritten: web/a.test.ts"]),
     ("web/a.test.ts", script(before="{ a = 1 }"), script(before="{ a = 2 }"), ["rewritten: web/a.test.ts::a"]),
@@ -410,6 +411,24 @@ def test_what_happened_to_the_tests(tmp_path, path, before, after, expected):
     files = {"tests/test_other.py": "def test_other(): pass\n"}
     changes = difference(tmp_path, files | ({path: before} if before else {}), {path: after})
     assert [name for change in changes for name in change.tests] == expected
+
+
+def test_the_first_tests_change_no_older_ones(tmp_path):
+    """A real model wrote the first program of an empty project, and the report called its new conftest.py rewritten."""
+    first = {"pyproject.toml": "[tool.pytest.ini_options]\na = 1\n", "tests/conftest.py": "import a\n",
+             "tests/test_a.py": "import pytest\ndef test_a(): pass\n@pytest.mark.skip\ndef test_b(): pass\n"}
+    older = {".claude/agents/newflow-specialist.md": "a\n", "pyproject.toml": "[project]\nname = 'a'\n", "src/latest.py": "a = 1\n"}
+    changes = difference(tmp_path, older, first)
+    assert [change.tests for change in changes] == [(), (), ("disabled: tests/test_a.py::test_b",)]
+
+
+@pytest.mark.parametrize(("older", "text"), [
+    ("tests/check_a.py", "a = 1\n"), ("web/src/__tests__/a.js", "a()\n"), ("spec/a.py", "a = 1\n"), ("src/AppTest.java", "class A {}\n"),
+    ("web/vite.config.ts", "export default 1\n"), ("pyproject.toml", "[tool.pytest.ini_options]\npython_files = 'check_*.py'\n"),
+])
+def test_a_new_file_may_turn_off_tests_that_have_names_of_their_own(tmp_path, older, text):
+    changes = difference(tmp_path, {older: text}, {"conftest.py": "collect_ignore = ['a']\n"})
+    assert [change.tests for change in changes] == [("added: conftest.py",)]
 
 
 def test_a_test_that_moved_is_still_there(tmp_path):

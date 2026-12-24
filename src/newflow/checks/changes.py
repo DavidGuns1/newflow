@@ -28,7 +28,7 @@ class Change:
     kind: str  # code style markup settings migration test types deletion moved deps asset service docs comments unknown
     language: str  # python javascript typescript other, "" for what is no code
     lines: frozenset[int]  # changed lines with code in the new file
-    tests: tuple[str, ...] = ()  # "removed: path::name", "disabled: ...", "rewritten: ..."
+    tests: tuple[str, ...] = ()  # "removed: path::name", "disabled: ...", "rewritten: ...", "added: ..." for what says which tests run
 
 
 @dataclass(frozen=True)
@@ -44,6 +44,7 @@ class _File:
 def collect(root: Path, old: str, new: str, cfg: Config) -> list[Change]:
     """Other rights alone are no change. `cfg` decides nothing: whoever edits it could declare code to be tests."""
     tested = {folder for tree in (old, new) for path in gitx.files(root, tree) if _has_test_name(path) for folder in _parents(path.lower())}
+    older = _had_tests(root, old)
     pairs: list[tuple[_File | None, _File | None, gitx.FileDiff]] = []
     for diff in gitx.diff(root, old, new):
         before = None if diff.status == "A" else _file(root, old, diff.old_path or diff.path, diff.binary, tested)
@@ -63,7 +64,9 @@ def collect(root: Path, old: str, new: str, cfg: Config) -> list[Change]:
         else:
             was, now = _steering(before), _steering(after)
             if was != now:
-                change = replace(change, tests=(f"rewritten: {now[0]}" if now[0] else f"removed: {was[0]}",))
+                change = replace(change, tests=(_steered(was[0], now[0]),))
+        if not older:  # a file that says which tests run can only turn off those that were there before
+            change = replace(change, tests=tuple(line for line in change.tests if not line.startswith("added: ")))
         changes.append(change)
     return sorted(changes, key=lambda change: change.path)
 
@@ -73,6 +76,18 @@ def _steering(file: _File | None) -> tuple[str, Any]:
     name = _STEERING.get(file.path.rpartition("/")[2].lower()) if file else None
     found = table(file.path, file.text or "", name) if file and name else None
     return ("", None) if file is None or found is None else (f"{file.path}::{name}", found)
+
+
+def _had_tests(root: Path, tree: str) -> bool:
+    """Settings can give tests any name, so this says yes sooner than `_kind`: otherwise a new file could turn them off unseen."""
+    files = gitx.files(root, tree)
+    return any(_has_test_name(path) or _STEERS.search(path) or not _TEST_WORDS.isdisjoint(re.split("[^a-z0-9]+", path.lower()))
+               for path in files) or any(_steering(_file(root, tree, path, False, set()))[0] for path in files
+                                         if path.rpartition("/")[2].lower() in _STEERING)
+
+
+def _steered(was: str, now: str) -> str:
+    return f"{'added' if not was else 'rewritten' if now else 'removed'}: {now or was}"
 
 
 def table(path: str, text: str, name: str) -> Any:
@@ -186,9 +201,10 @@ _WITH_CODE = ("code", "style", "markup", "settings", "migration", "types", "test
 _SOURCES = word_set("src app lib source sources internal cmd pkg pages")
 _FOREIGN = word_set("dist build vendor node_modules bower_components third_party third-party")
 _TEST_FOLDERS = word_set("test tests e2e cypress playwright")
-_TOOL_FOLDERS = word_set(".github .gitlab .gitea .circleci .buildkite .husky .devcontainer .vscode .idea .fleet .zed .claude .codex "
-                         ".cursor .opencode .agents .agent .gemini .windsurf .kiro .antigravity .newflow .storybook .changeset .config "
-                         ".yarn .cargo .mvn .semgrep .obsidian")
+_TEST_WORDS = _TEST_FOLDERS | {"spec", "specs"}
+TOOL_FOLDERS = word_set(".github .gitlab .gitea .circleci .buildkite .husky .devcontainer .vscode .idea .fleet .zed .claude .codex "
+                        ".cursor .opencode .agents .agent .gemini .windsurf .kiro .antigravity .newflow .storybook .changeset .config "
+                        ".yarn .cargo .mvn .semgrep .obsidian")
 _DOCUMENTS = word_set("readme changelog license licence notice authors contributors contributing copying security code_of_conduct history")
 _ARTICLES = word_set("docs doc content posts blog articles pages wiki notes")
 _LOCK = re.compile(r"(?:package-lock|npm-shrinkwrap|packages\.lock)\.json|pnpm-lock\.yaml|bun\.lockb|[\w.-]+\.lock|go(?:\.work)?\.sum"
@@ -243,7 +259,7 @@ def _kind(file: _File, tested: set[str]) -> str:
     if name.startswith(".env"):
         return "service" if re.search(r"\.(?:example|sample|template|dist)$", name) else "settings"
     hidden = any(folder.startswith(".") for folder in folders)
-    if (not _TOOL_FOLDERS.isdisjoint(folders) or _TOOL.fullmatch(name) or (_OTHER_TOOL.fullmatch(name) and not has_sources)
+    if (not TOOL_FOLDERS.isdisjoint(folders) or _TOOL.fullmatch(name) or (_OTHER_TOOL.fullmatch(name) and not has_sources)
             or (name.startswith(".") and (not is_code or re.match(r"\.[\w-]+rc\.", name))) or (hidden and not is_code)):
         return "service"
     if folders[:1] == ["brain"] and not is_code:
@@ -599,7 +615,7 @@ def _what_happened(before: _File | None, after: _File | None, diff: gitx.FileDif
                    new: dict[str, _Unit] | None, arrived: set[tuple[tuple[str, ...], bool]]) -> Iterator[str]:
     path = (after or before or _NO_FILE).path
     if _STEERS.search(path):
-        yield f"{'rewritten' if after else 'removed'}: {path}"
+        yield _steered(before.path if before else "", after.path if after else "")
     elif after is None and not any(unit.is_test for unit in (old or {}).values()):
         yield f"removed: {path}"
     elif old is None or new is None:

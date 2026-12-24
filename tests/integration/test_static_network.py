@@ -54,7 +54,8 @@ def test_a_python_project(project):
 
     result = static.run(project, config, baseline.load(json.dumps(old)))
     assert result.failures == []
-    assert result.notes == ["mypy cannot read broken.py", "semgrep did not understand all of broken.py"]
+    assert result.notes == ["mypy cannot read broken.py", "semgrep did not understand all of broken.py",
+                            "look whether these places are mistakes, most are not: src/app.py:6 dangerous-subprocess-use-audit"]
     assert contents(project) == before  # no cache, no report
 
     write(project, "src/Цена.py", f"import subprocess\n\nfrom app import run\n\nTOKEN = '{KEY}'\nx: str = run('a')\n"
@@ -72,6 +73,94 @@ def test_a_python_project(project):
     result = static.run(project, Config(static=(Analyser("gitleaks"),)), baseline.load(None))
     assert result.failures == []
     assert result.notes == ["gitleaks:allow hides github-pat in src/Цена.py:1", ".gitleaksignore hides src/b.py:github-pat:2"]
+
+
+ORDINARY = {  # each of these was a finding once, and 31 known projects are full of them
+    "src/expenses.py": """import csv
+import random
+import subprocess
+import sys
+import urllib.request
+
+import typer
+from fastapi import Depends, FastAPI
+
+app = FastAPI()
+
+
+def folder() -> str:
+    return "."
+
+
+@app.get("/")
+def read(url: str, where: str = Depends(folder), color: str = typer.Option("red")) -> str:
+    csv.writer(sys.stdout).writerow([where, color])
+    subprocess.run(["git", "status"], cwd=where, check=True)
+    with urllib.request.urlopen(url, timeout=5) as page:
+        return random.choice(page.read().decode().split())
+""",
+    "web/server.js": """const fs = require('fs')
+const path = require('path')
+const express = require('express')
+const session = require('express-session')
+
+const app = express()
+app.use(session({ secret: process.env.SECRET, resave: false, cookie: { httpOnly: true, secure: true, maxAge: 1000 } }))
+
+function read (folder, name) {
+  return fs.readFileSync(path.join(folder, name), 'utf8').match(new RegExp(`^${name}`))
+}
+
+module.exports = { app, read }
+""",
+    "web/index.html": """<!doctype html>
+<title>a</title>
+<form method="post" action="/login"><input name="user"></form>
+<script src="https://cdn.example.org/a.js"></script>
+""",
+    "web/package.json": '{\n  "name": "web",\n  "dependencies": {\n    "express": "^5.2.0"\n  }\n}\n',
+    "Dockerfile": 'FROM python:3.13-slim\nCOPY src /app\nCMD ["python", "/app/expenses.py"]\n',
+    ".github/workflows/a.yml": """on: push
+permissions:
+  contents: read
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python src/expenses.py
+""",
+}
+
+
+def test_ordinary_good_code_has_no_findings(project):
+    """The AI has to mend every finding in a new line, and what it makes of good code is not better. A place worth a look is a note."""
+    for name, text in ORDINARY.items():
+        write(project, name, text)
+    result = static.run(project, Config(static=(Analyser("ruff"), Analyser("semgrep"))), baseline.load(None))
+    assert result.failures == []
+    assert "src/expenses.py:19 use-defusedcsv" in result.notes[-1] and "package.json" not in result.notes[-1]
+
+
+def test_mistakes_in_such_code_are_found(project):
+    write(project, "web/server.js", """const express = require('express')
+const session = require('express-session')
+const { Pool } = require('pg')
+
+const app = express()
+const pool = new Pool()
+app.use(session({ secret: 'keyboard cat' }))
+app.get('/user', async (req, res) => {
+  res.json(await pool.query("SELECT * FROM users WHERE name = '" + req.query.name + "'"))
+})
+""")
+    write(project, "src/app.py", "import sqlite3\n\n\ndef find(name: str) -> list[str]:\n"
+                                 "    return sqlite3.connect('a.db').execute(f\"SELECT * FROM users WHERE name = '{name}'\").fetchall()\n")
+    write(project, ".github/workflows/a.yml",
+          "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: somebody/tool@v1\n")
+    result = static.run(project, Config(static=(Analyser("ruff"), Analyser("semgrep"))), baseline.load(None))
+    places = {failure.split(": ")[0] for failure in result.failures}
+    assert {"web/server.js:7", "web/server.js:9", "src/app.py:5", ".github/workflows/a.yml:6"} <= places, result.failures
 
 
 @pytest.fixture

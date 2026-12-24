@@ -18,7 +18,7 @@ from newflow.brain import notes, store
 from newflow.catalog import library, updates
 from newflow.checks import runners
 from newflow.checks.runners import node, vitest
-from newflow.checks.runners.pytest import PACKAGES, install_command
+from newflow.checks.runners.pytest import OWN_PYTHON, PACKAGES, install_command
 from newflow.config import Config, Suite
 from newflow.errors import NewflowError
 from newflow.flow import Flow
@@ -305,7 +305,7 @@ def _python(root: Path, suite: Suite) -> Answer:
         name = "python3" if os.name != "nt" and proc.find("python3", Path.home(), os.environ) else "python"
         done = proc.run([name, "-c", ASK], Path.home(), timeout=20)  # not in the project: its files could take the place of Python's own
         if done.code:
-            return "fail", f"{name} does not start: {mask.end(done.out, 200)}", _in(suite.cwd, f"uv venv, then uv pip install {PACKAGES}")
+            return "fail", f"{name} does not start: {mask.end(done.out, 200)}", _in(suite.cwd, OWN_PYTHON)
         names, python = done.out, [name]
     else:
         libraries = [f"{folder}/Lib"] if os.name == "nt" else [f"{folder}/lib/{name}" for name in _names(root, f"{folder}/lib")]

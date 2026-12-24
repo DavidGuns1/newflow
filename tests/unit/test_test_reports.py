@@ -139,6 +139,14 @@ def test_python_named_in_the_settings(tmp_path):
     assert python_tests.install_command(["py", "-3.12"], tmp_path) == 'py -3.12 -m pip install pytest "coverage>=7.10.3"'
 
 
+def test_the_python_of_the_computer_stays_as_it_is(tmp_path):
+    """It serves every project, and on Linux and macOS it refuses packages. Only the settings can ask for exactly this one."""
+    own = 'uv venv, then uv pip install pytest "coverage>=7.10.3" and the packages of this project'
+    for name in ("python", "python3"):
+        assert python_tests.install_command([name], tmp_path) == own
+        assert python_tests.install_command([name], tmp_path, named=True) == f'uv pip install --python {name} pytest "coverage>=7.10.3"'
+
+
 def test_more_tests_than_a_command_line_can_carry(tmp_path):
     suite = Suite("pytest", cwd="web", paths=("tests",))
     names = [touch(tmp_path / "web" / "tests" / f"test_{'x' * 40}_{number}.py").name for number in range(200)]

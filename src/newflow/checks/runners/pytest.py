@@ -18,6 +18,7 @@ from newflow.config import Suite
 
 DATA = Path(__file__).parents[2] / "data"
 PACKAGES = 'pytest "coverage>=7.10.3"'  # the first coverage that measures the programs a test starts
+OWN_PYTHON = f"uv venv, then uv pip install {PACKAGES} and the packages of this project"
 FOREIGN = {".git", "node_modules", "__pycache__", "site-packages"}
 ARGUMENTS = 6000  # characters; uv and poetry may be .cmd files, and cmd.exe takes no more than 8000
 # ctrace: the other core forgets which test executed a line when an earlier one did too. The exceptions are those of coverage itself without
@@ -78,7 +79,7 @@ def run(suite: Suite, where: Path, *, coverage: bool, only: Sequence[str], stop_
             how = f"it {ended(done, timeout)}" if done.timed_out else f"the whole test process {ended(done, timeout)} in this test"
             log.cases[log.running] = merge(log.cases.get(log.running), Case(log.running, "failed", 0.0, how))
         result = TestRun(False, list(log.cases.values()) if log else [], done.out, done.seconds)
-        result.broken = _broken(log, done, timeout, install_command(python, where))
+        result.broken = _broken(log, done, timeout, install_command(python, where, named=bool(suite.python)))
         if coverage and log and not (result.broken or log.running):
             _add_lines(result, suite, where, [*python, str(DATA / "coverage_lines.py")], folder, env, left(began, timeout))
     result.ok = not (done.code or result.broken) and bool(result.cases) and all(case.status != "failed" for case in result.cases)
@@ -132,7 +133,10 @@ def interpreter(suite: Suite, where: Path) -> list[str]:
     return ["python" if proc.WINDOWS or not proc.find("python3", cwd, env) else "python3"]  # python3 on Windows leads into a shop
 
 
-def install_command(python: Sequence[str], where: Path) -> str:
+def install_command(python: Sequence[str], where: Path, named: bool = False) -> str:
+    """The Python of the computer serves every project, and on Linux and macOS it takes no packages: only settings that name it get them."""
+    if python[0] in ("python", "python3") and not named:
+        return OWN_PYTHON
     tool = {"uv": "uv add --dev", "poetry": "poetry add --group dev"}.get(Path(python[0]).stem)
     if tool is None:
         program = Path(python[0])

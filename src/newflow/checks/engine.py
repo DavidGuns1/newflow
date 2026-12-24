@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 
-from newflow import __version__, config, gitx
+from newflow import __version__, config, gitx, proc
 from newflow.checks import baseline, changes, contract, lines, mutation, plan, proof, runners, static
 from newflow.checks.changes import Change
 from newflow.checks.report import ORDER, Report, Request, Step, shorten
@@ -86,8 +86,9 @@ class _Checks:
             step.failures.append(mask(f"{error.message} {error.hint}".strip()))
         if self.left() < 1 and not step.ok:
             # The first of all: the report shows only so many lines, and this one explains why others say that a test did not end.
-            step.failures.insert(0, f"The time for all checks together is over: limits.minutes = {self.config.limits.minutes}. Make the "
-                                    "slow tests faster, or put the work aside with `newflow pause` and ask the owner for more minutes.")
+            step.failures.insert(0, f"The time for all checks together is over: limits.minutes = {self.config.limits.minutes}. {proc.BUSY} "
+                                    "Otherwise make the slow tests faster, or put the work aside with `newflow pause` and ask the owner "
+                                    "for more minutes.")
         step.ok, step.seconds = not step.failures, time.monotonic() - began
         return step
 

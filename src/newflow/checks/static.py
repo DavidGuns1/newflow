@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from newflow import gitx
 from newflow.checks import copies
 from newflow.checks.analysers import ANALYSERS, AT_ONCE, UNREADABLE, Finding, Identity, Job
-from newflow.checks.report import Step
+from newflow.checks.report import Step, some
 from newflow.config import FILE, Analyser, Config
 from newflow.errors import NewflowError
 from newflow.mask import HIDDEN, mask
@@ -33,7 +33,7 @@ def findings(root: Path, analysers: Sequence[Analyser]) -> list[Finding]:
     found, failures, _ = _analyse(root, gitx.work_tree(root), analysers)
     if failures:
         raise NewflowError("\n".join(failures))
-    return found
+    return [finding for finding in found if finding.holds]
 
 
 def run(root: Path, config: Config, base: "Baseline", before: str = "", *, same_packages: bool = True) -> Step:
@@ -41,6 +41,11 @@ def run(root: Path, config: Config, base: "Baseline", before: str = "", *, same_
     began, tree = time.monotonic(), gitx.work_tree(root)
     diffs = {diff.path: diff for diff in gitx.diff(root, before, tree)}
     found, failures, notes = _analyse(root, tree, config.static, changed=[path for path, diff in diffs.items() if diff.status != "D"])
+    places = [f"{one.path}:{one.line} {one.rule.rpartition('.')[2]}" for one in found
+              if not one.holds and one.path in diffs and one.line in diffs[one.path].added]
+    if places:
+        notes.append(f"look whether these places are mistakes, most are not: {some(places)}")
+    found = [finding for finding in found if finding.holds]
     new = base.forgives(found)
     if before and any(finding.tool not in NEVER for finding in new):
         base, said = _with_old_code(root, before, diffs, config.static, base, found, same_packages)

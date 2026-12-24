@@ -25,6 +25,8 @@ def ask(place: Path, what: Sequence[str], rules: Mapping[str, object] = ALL) -> 
         textio.write_text(settings, textio.dump_toml(rules))
         done = proc.run([str(tools.gitleaks()), *what, "--config", str(settings), "--redact", "--no-banner", "--no-color",
                          "--exit-code", "0", "--report-format", "json", "--report-path", str(report)], place, timeout=LONGEST)
+        if done.timed_out:
+            raise NewflowError(f"nobody knows whether this gives away a key, gitleaks did not end within {LONGEST} s", proc.BUSY)
         # When its `git log` breaks off, gitleaks says ERR, finds nothing and ends with 0
         if done.code or not report.is_file() or re.search(r"^\S+ (?:ERR|FTL) ", done.out, re.MULTILINE):
             said = mask.end(" ".join(done.out.split()), 300)

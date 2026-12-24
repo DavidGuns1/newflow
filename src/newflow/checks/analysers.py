@@ -33,8 +33,21 @@ RULES = {  # ending of a file -> folder of semgrep rules
     ".tf": "terraform", ".sol": "solidity", ".clj": "clojure", ".ml": "ocaml", ".cls": "apex", ".yml": "yaml", ".yaml": "yaml",
     ".json": "json", "dockerfile": "dockerfile",
 }
-NOT_USED = {  # semgrep rules
+# The AI has to mend every finding in a new line. These rules fire wherever a thing is used at all, so they mark a place and no mistake:
+# measured on 31 known projects. Bandit's: assert, urlopen, random, a process, a program by its name
+RUFF_NOT_USED = "S101,S310,S311,S603,S607"
+IN_DEFAULTS = [*(f"fastapi.{name}" for name in ("Body", "Cookie", "Depends", "File", "Form", "Header", "Path", "Query", "Security")),
+               "typer.Argument", "typer.Option"]  # the usual way to write such a function, which bugbear takes for a mistake
+NOT_USED = {  # semgrep rules. Those `_for_auditors` hold nobody either, but the report names their places in new lines
     "json.npm.security.package-dependencies-check",  # forbids `^1.2.3`: so `npm install` writes it, and its lock file names the version
+    "yaml.github-actions.security.github-actions-mutable-action-tag",  # every `actions/checkout@v7`; actions of strangers have their own
+    "dockerfile.security.missing-user", "dockerfile.security.missing-user-entrypoint",  # every plain Dockerfile
+    "python.django.security.django-no-csrf-token",  # every form without Django too, and Django itself refuses such a form
+    "javascript.lang.security.audit.detect-non-literal-fs-filename", "javascript.lang.security.audit.detect-non-literal-regexp",
+    "javascript.lang.security.audit.path-traversal.path-join-resolve-traversal",
+    # every session of Express, and a cookie without a domain is the stricter one
+    *(f"javascript.express.security.audit.express-cookie-session-{name}" for name in ("default-name", "no-domain", "no-expires",
+                                                                                      "no-path")),
 }
 TSC_ERROR = re.compile(r"^(?:(?P<path>\S.*?)\((?P<line>\d+),\d+\): )?error (?P<rule>TS\d+): (?P<message>.*)$", re.MULTILINE)
 UNREADABLE = "unreadable"  # the rule of a finding about a file in which nothing was checked
@@ -94,6 +107,7 @@ class Finding:
     line: int  # 0: the file as a whole
     text: str  # the line without extra spaces and without secrets; the message when there is no line; for UNREADABLE the id of the content
     message: str
+    holds: bool = True  # False: somebody should look whether it is a mistake, most such places are none
 
     @property
     def identity(self) -> Identity:
@@ -136,7 +150,7 @@ class Job:
         return folder
 
     def run(self, command: Sequence[str], env: Mapping[str, str] = {}) -> proc.Result:
-        return proc.run(command, self.cwd, env={**tools.quiet_env(), "PYTHONUTF8": "1", **self.env, **env}, timeout=LONGEST)
+        return _in_time(proc.run(command, self.cwd, env={**tools.quiet_env(), "PYTHONUTF8": "1", **self.env, **env}, timeout=LONGEST))
 
     def report(self, command: Sequence[str], option: str, hint: str, codes: Sequence[int] = (0, 1)) -> Any:
         """What the program writes into the file named by `option`. Code 1 means that there are findings, but not for gitleaks."""
@@ -180,6 +194,13 @@ def _fold(path: str) -> str:
     return unicodedata.normalize("NFC", path).casefold()  # Windows and macOS do not tell names apart by case, macOS writes й in two ways
 
 
+def _in_time(done: proc.Result) -> proc.Result:
+    if done.timed_out:
+        raise NewflowError("\n".join(filter(None, [f"it {ended(done, LONGEST)}", _end(done)])),
+                           f"{proc.BUSY} If it is so every time, give this tool less to look at, in {FILE}.")
+    return done
+
+
 def _refused(done: proc.Result, hint: str, said: str = "") -> NewflowError:
     return NewflowError(f"it {ended(done, LONGEST)}:\n{said or _end(done)}", hint)
 
@@ -192,7 +213,8 @@ def _end(done: proc.Result) -> str:
 
 
 def _ruff(job: Job) -> Iterable[Finding]:
-    rules = ["--isolated", "--select", "E9,F,B,S", "--ignore", "S101", "--per-file-ignores", ",".join(f"{name}:S" for name in TESTS)]
+    rules = ["--isolated", "--select", "E9,F,B,S", "--ignore", RUFF_NOT_USED, "--per-file-ignores", ",".join(f"{name}:S" for name in TESTS),
+             "--config", f"lint.flake8-bugbear.extend-immutable-calls = {IN_DEFAULTS}"]
     command = [*tools.python_tool("ruff"), "check", "--no-fix", "--output-format", "json", "--cache-dir", str(job.cache()),
                *(() if job.configured("ruff.toml", ".ruff.toml") else rules), *job.targets]
     for row in job.report(command, "--output-file", FIRST_USE):
@@ -328,7 +350,13 @@ def _semgrep(job: Job) -> Iterable[Finding]:
     for row in answer["results"]:
         rule = row["check_id"].rpartition(f".{rules[0].parent.name}.")[2]  # before it stands where the rules lie on this computer
         if rule not in NOT_USED:
-            yield Finding("semgrep", rule, row["path"], row["start"]["line"], "", row["extra"]["message"])
+            sure = not _for_auditors(row["extra"].get("metadata", {}))
+            yield Finding("semgrep", rule, row["path"], row["start"]["line"], "", row["extra"]["message"], sure)
+
+
+def _for_auditors(rule: Mapping[str, Any]) -> bool:
+    """Its authors say so, and that it is wrong more often than not: `csv.writer` is such a finding. A model gave up CSV because of it."""
+    return rule.get("confidence") == "LOW" and "audit" in rule.get("subcategory", ())
 
 
 def _tsc(job: Job) -> Iterable[Finding]:
@@ -402,7 +430,7 @@ def _command(job: Job) -> Iterable[Finding]:
     command = job.analyser.command
     if not command:
         raise NewflowError('tool = "command" without a command', 'Add command = "...".')
-    done = proc.run(command, job.cwd, env={"PYTHONIOENCODING": "utf-8"}, timeout=LONGEST)
+    done = _in_time(proc.run(command, job.cwd, env={"PYTHONIOENCODING": "utf-8"}, timeout=LONGEST))
     if done.code in (124, 126, 127):  # too slow, not to be started, not there
         raise _refused(done, f"Correct the command in {FILE}, or install what it needs.")
     if done.code:
