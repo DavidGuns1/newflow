@@ -1,11 +1,13 @@
 """Settings for projects of several kinds. Each project is a list of files, the answer is written as short lines."""
 
 import json
+import subprocess
 from dataclasses import replace
 
 import pytest
 
-from newflow import config
+from newflow import config, gitx
+from newflow.config import Config
 from newflow.errors import NewflowError
 from newflow.install import detect
 
@@ -59,17 +61,69 @@ PROJECTS = {
 }
 
 
-@pytest.mark.parametrize("kind", PROJECTS)
-def test_what_a_project_has(tmp_path, sandbox, kind):
-    files, static, suites = PROJECTS[kind]
-    root = tmp_path / "Мой проект"
-    root.mkdir()
+def put(root, files):
+    root.mkdir(exist_ok=True)
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(text, encoding="utf-8")
-    found = detect.config(root)
-    assert [f"{analyser.tool} {analyser.cwd}" for analyser in found.static] == [*static, *ALWAYS]
-    assert {level: [short(suite) for suite in getattr(found, level)] for level in detect.LEVELS} == suites
+    return root
+
+
+def said(found):
+    return [f"{row.tool} {row.cwd}" for row in found.static], {
+        level: [short(suite) for suite in getattr(found, level)] for level in detect.LEVELS}
+
+
+@pytest.mark.parametrize("kind", PROJECTS)
+def test_what_a_project_has(tmp_path, sandbox, kind):
+    files, static, suites = PROJECTS[kind]
+    assert said(detect.config(put(tmp_path / "Мой проект", files))) == ([*static, *ALWAYS], suites)
+
+
+NOTHING = {level: [] for level in detect.LEVELS}
+LATER = {  # what was there before the kit, what came afterwards, and what is new
+    "the first code": ({}, {"скрипт.py": ""}, ["ruff .", "mypy ."], levels("pytest")),
+    "a web page beside its server": (
+        {"api/pyproject.toml": "", "api/app.py": ""}, {"web/package.json": REACT, "web/tsconfig.json": "{}"}, ["tsc web"],
+        levels("vitest", "web", e2e=["playwright web: tests/e2e"])),
+    "a second language in the same folder": (
+        {"package.json": JEST, "a.js": ""}, {"pyproject.toml": "", "tsconfig.json": "{}"}, ["ruff .", "mypy .", "tsc ."], levels("pytest")),
+    "more of the same": ({"package.json": JEST}, {"packages/b/package.json": JEST, "src/a.test.js": ""}, [], NOTHING),
+    "a manifest above the old one": ({"api/pyproject.toml": ""}, {"pyproject.toml": ""}, [], NOTHING),
+    "another program for the same tests": ({"package.json": JEST}, {"package.json": REACT.replace("react", "x")}, [], NOTHING),
+    "a package that was damaged then": ({"package.json": "{"}, {"package.json": JEST, "tsconfig.json": "{}"}, ["tsc ."], NOTHING),
+    "a script, and packages of others": (
+        {}, {"node_modules/x/package.json": JEST, "docs/conf.py": ""}, ["ruff .", "mypy ."], levels("pytest")),
+}
+
+
+@pytest.mark.parametrize("kind", LATER)
+def test_what_came_after_the_kit(tmp_path, sandbox, kind):
+    before, after, static, suites = LATER[kind]
+    root = put(tmp_path / "Мой проект", before)
+    git(root, "init", "-q")
+    git(root, "add", ".")
+    git(root, "commit", "-q", "--allow-empty", "-m", "before the kit")
+    put(root, after)
+    commit = gitx.head(root)
+    assert said(detect.later(root, Config(), commit)) == (static, suites)
+    assert detect.later(root, detect.config(root), commit) == Config()  # all of that is in the settings
+
+
+@pytest.mark.parametrize("end", ["\n", "\r\n"])
+def test_what_somebody_took_out_does_not_come_back(tmp_path, sandbox, end):
+    """It is gone since a commit: the owner had to allow that."""
+    root = put(tmp_path / "Мой проект", {"a.py": "", config.FILE: ""})
+    git(root, "init", "-q")
+    for settings in (detect.config(root), Config(static=(config.Analyser("ruff"),))):
+        (root / config.FILE).write_text(config.dumps(settings), encoding="utf-8", newline=end)
+        git(root, "add", ".")
+        git(root, "commit", "-q", "-m", "settings")
+    assert detect.later(root, Config(), "") == Config()
+
+
+def git(root, *args):
+    subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
 
 
 PLAYWRIGHT = json.dumps({"devDependencies": {"vitest": "4", "@playwright/test": "1"}})
@@ -106,10 +160,7 @@ SETUP = {
 @pytest.mark.parametrize("kind", SETUP)
 def test_what_an_empty_computer_has_to_do_first(tmp_path, sandbox, kind):
     files, setup = SETUP[kind]
-    for name, text in files.items():
-        (tmp_path / "project" / name).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / "project" / name).write_text(text, encoding="utf-8")
-    found = replace(detect.config(tmp_path / "project"), main="main")
+    found = replace(detect.config(put(tmp_path / "project", files)), main="main")
     assert [*found.ci_setup] == setup
     assert config.parse(config.dumps(found)) == found
 

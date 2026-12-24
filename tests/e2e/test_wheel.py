@@ -36,7 +36,8 @@ def project(tmp_path_factory: pytest.TempPathFactory, home: Path) -> Path:
         "tests/test_price.py": "from shop.price import total\n\n\ndef test_total():\n    assert total([1, 2]) == 3\n",
         "CLAUDE.md": "# Магазин\n\nЦены в сумах.\n", ".gitignore": "__pycache__/\n.venv/\n",
         ".claude/settings.json": '{"permissions": {"allow": ["Bash(ls:*)"]}}\n', ".env": "TOKEN=x\n",
-        "pyproject.toml": '[project]\nname = "shop"\nversion = "1"\nrequires-python = ">=3.11"\n\n[dependency-groups]\ndev = ["pytest"]\n',
+        "pyproject.toml": '[project]\nname = "shop"\nversion = "1"\nrequires-python = ">=3.11"\n\n'
+                          '[dependency-groups]\ndev = ["pytest", "coverage>=7.10.3"]\n',
     }
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)

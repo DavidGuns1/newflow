@@ -3,9 +3,11 @@
 import atexit
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -24,6 +26,14 @@ os.environ.update(_env)
 def pytest_configure() -> None:
     if REAL_HOME in (Path.home(), Path(os.environ["NEWFLOW_HOME"]).parent):
         pytest.exit("the tests did not leave the real home folder", returncode=3)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def quick_servers() -> Iterator[None]:
+    """Every HTTPServer asks for the name of this computer. On the macOS machines of GitHub the answer takes 35 seconds."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(socket, "getfqdn", lambda name="": name)
+        yield
 
 
 @pytest.fixture

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from newflow import paths, tools
+from newflow import paths, proc, tools
 from newflow.errors import NewflowError
 
 PROGRAM = b"\x7fELF or MZ, the program itself"
@@ -182,6 +182,45 @@ def test_rules_of_the_languages_in_use(rules):
 
 def test_many_rules_for_javascript_are_meant_for_typescript_too(rules):
     assert [path.name for path in tools.semgrep_rules(["typescript"])] == ["javascript", "typescript"]
+
+
+@pytest.fixture
+def semgrep(rules, monkeypatch):
+    """The rules for Python, and the commands that were run with what semgrep did."""
+    [folder] = tools.semgrep_rules(["python"])
+    commands, answers = [], []
+
+    def run(command, cwd, *, env, timeout):
+        commands.append(command)
+        code, said = answers.pop(0)
+        if not code:
+            Path(command[-1]).write_text(said, encoding="utf-8")
+        return proc.Result(code, said, 0.0, False)
+
+    monkeypatch.setattr(proc, "run", run)
+    monkeypatch.setattr(tools, "python_tool", lambda name: ["uv", "tool", "run", name])
+    return folder, commands, answers
+
+
+def test_the_rules_of_a_language_get_into_one_file_only_once(semgrep):
+    folder, commands, answers = semgrep
+    answers.append((0, '{"rules": []}'))
+    one = tools.in_one_file(folder)
+    assert (one, one.read_text(encoding="utf-8")) == (folder.parent / "python.json", '{"rules": []}')
+    assert (tools.in_one_file(folder), len(commands)) == (one, 1)
+    assert commands[0][:4] == ["uv", "tool", "run", "python"]
+    assert commands[0][-2] == str(folder)
+    assert sorted(path.name for path in folder.parent.iterdir()) == ["go", "javascript", "python", "python.json", "typescript"]
+    assert tools.semgrep_rules(["python"]) == [folder]  # it is no folder of a language
+
+
+def test_rules_that_cannot_be_put_into_one_file_stay_as_they_are(semgrep):
+    folder, commands, answers = semgrep
+    answers += [(1, "ImportError: cannot import name 'parse_yaml_preserve_spans'"), (0, "{}")]
+    assert tools.in_one_file(folder) == folder
+    assert "python stay in many files, which is slow: ImportError" in (paths.state() / "errors.log").read_text(encoding="utf-8")
+    assert [path.name for path in folder.parent.iterdir() if path.is_file()] == []
+    assert tools.in_one_file(folder).name == "python.json"  # and the next time it is tried again
 
 
 def test_changed_rules_are_refused(rules):

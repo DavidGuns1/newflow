@@ -358,8 +358,9 @@ def test_a_number_that_belongs_to_another_program_now(neighbour):
     now = time.time()
     assert (proc.alive(neighbour.pid, now), proc.alive(neighbour.pid, now - 60)) == (True, False)
     assert (proc.alive(os.getpid(), now), proc.alive(2**22 + 4, now)) == (True, False)
-    if WINDOWS:
-        assert (proc.alive(4), proc.alive(4, now)) == (True, False)  # nobody may ask that one: it belongs to Windows
+    if WINDOWS:  # number 4 is Windows itself: only an administrator may ask since when it runs
+        import ctypes
+        assert (proc.alive(4), proc.alive(4, now)) == (True, bool(ctypes.windll.shell32.IsUserAnAdmin()))
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="has both ps, which macOS needs, and /proc")
@@ -368,6 +369,7 @@ def test_ps_tells_the_same_as_proc(monkeypatch):
     assert gone(ended.pid)
     from_proc, age = proc._processes(), proc._age(os.getpid())
     monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setenv("PATH", "")  # as a hook may have it
     from_ps = proc._processes()
     assert age > 0 and abs(proc._age(os.getpid()) - age) < proc.SLACK
     assert from_ps[os.getpid()] == from_proc[os.getpid()] == (os.getppid(), os.getpgrp())

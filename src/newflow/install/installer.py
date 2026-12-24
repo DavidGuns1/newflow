@@ -49,10 +49,11 @@ def _install(root: Path, dry_run: bool, private_brain: bool) -> Iterator[str]:
     preflight.older_program(root, __version__)
     preflight.folder_of_notes(root)
     if preflight.has_kit(root, "HEAD"):
+        missing = {}
         if not dry_run:
             yield BEGINNING
-            yield from _keys_again(root)
-        yield from _renew(root, dry_run, private_brain)
+            missing = yield from _keys_again(root)
+        yield from _renew(root, dry_run, private_brain, missing)
         return
     fresh = not (root / ".git").exists()
     if not fresh:
@@ -118,24 +119,32 @@ def _add(root: Path, fresh: bool, settings: Config, found: survey.Survey) -> Ite
                f"Repeat `newflow install` when this works: {why}")
         return
     failed = yield from _computer(root, parts, missing)
-    yield from [*_public(root, settings), *_by_hand()]
-    yield f"NEWFLOW {__version__} is {'in this project, but something is missing, see above' if failed else 'installed in this project'}"
+    yield from [*_public(root, settings), *_by_hand(), _last_line(failed)]
+
+
+def _last_line(failed: Mapping[str, str]) -> str:
+    """INSTALL.md tells the AI to wait for it, so every call that comes to its end has one, also in a clone."""
+    return f"NEWFLOW {__version__} is {'in this project, but something is missing, see above' if failed else 'installed in this project'}"
 
 
 def _write(root: Path, piece: Piece, renew: bool = False) -> list[str]:
     return [f"OWNER: {line}" for line in pieces.replaced(piece, pieces.apply(root, piece, renew=renew))]
 
 
-def _keys_again(root: Path) -> Iterator[str]:
-    """Every call says what is still so about keys: the one before may have been cut off, and nobody has read it."""
-    found = survey.look(root)
+def _keys_again(root: Path) -> Generator[str, None, dict[str, str]]:
+    """Every call says what is still so about keys: the one before may have been cut off, and nobody has read it.
+
+    In the end it returns the reason why nobody could look for them.
+    """
+    found, missing = survey.look(root), dict[str, str]()
     try:
         found = survey.look(root, survey.keys(root, found))
     except NewflowError as error:
-        yield f"{MISSING}: the look for keys: {machine.short(error.message)}. Repeat `newflow install`"
+        missing["the look for keys"] = machine.short(error.message)
     kept, old = _earlier(root, found)
     again = replace(found, junk=[], apart={"key": kept}, held={"key": found.held.get("key", [])}, old=old)
     yield from [*again.told(), *_still_seen(root, again)]
+    return missing
 
 
 def _earlier(root: Path, found: survey.Survey) -> tuple[list[str], list[str]]:
@@ -152,7 +161,7 @@ def _earlier(root: Path, found: survey.Survey) -> tuple[list[str], list[str]]:
     return survey.kept_out(root, found, _rules_of_block(root)), [name for name in old if name in found.old or name not in alarms]
 
 
-def _renew(root: Path, dry_run: bool, private_brain: bool) -> Iterator[str]:
+def _renew(root: Path, dry_run: bool, private_brain: bool, missing: Mapping[str, str]) -> Iterator[str]:
     """The kit is under git already. This computer gets its part, and what differs from what this version writes is written anew."""
     settings = config.load(root)
     if settings is None:
@@ -168,7 +177,7 @@ def _renew(root: Path, dry_run: bool, private_brain: bool) -> Iterator[str]:
         preflight.out_of_git(root)
     preflight.no_room(root, _parts(root, settings, []), *NOTES)
     new_here = not paths.project_state(root).exists()
-    missing = {} if dry_run else machine.bring(settings)
+    missing = {} if dry_run else {**missing, **machine.bring(settings)}
     parts = _parts(root, settings, [])
     # Without the library the block would lose the rules of Ponytail
     lost = [part for part in parts if not pieces.present(root, part) and (part.path != "AGENTS.md" or library.active("ponytail"))]
@@ -197,8 +206,8 @@ def _renew(root: Path, dry_run: bool, private_brain: bool) -> Iterator[str]:
             missing["the commit"] = machine.short(f"{error.message} {error.hint}")
     if mixed := [part.path for part in lost if part.path in states and part.path not in clean]:
         yield f"not committed, because they hold other changes as well: {survey.some(mixed)}"
-    yield from _computer(root, parts, missing)
-    yield from _by_hand() if new_here else []
+    failed = yield from _computer(root, parts, missing)
+    yield from [*(_by_hand() if new_here else []), _last_line(failed)]
 
 
 def uninstall(root: Path, *, dry_run: bool = False) -> list[str]:

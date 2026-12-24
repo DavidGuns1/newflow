@@ -1,5 +1,6 @@
 """Copies of the project for tests that may break everything. The first rule: what a copy links to never loses a file."""
 
+import locale
 import os
 import shutil
 import subprocess
@@ -52,7 +53,9 @@ def link(place: Path, target: Path) -> None:
 
 
 def contents(folder: Path) -> dict[str, bytes]:
-    return {path.relative_to(folder).as_posix(): path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+    """Also what lies behind links."""
+    files = [Path(place, name) for place, _, names in os.walk(folder, followlinks=True) for name in names]
+    return {file.relative_to(folder).as_posix(): file.read_bytes() for file in files if file.is_file()}
 
 
 @pytest.fixture
@@ -406,7 +409,11 @@ def environment(project: Path, layout: str) -> Path:
     site = next((project / ".venv").glob("[Ll]ib/**/site-packages"))
     source = project / "src"
     if layout == "pth":
-        write(site, {"_shop.pth": f"{source}\n"})
+        try:  # an older Python reads it in the encoding of the system
+            text = f"{source}\n".encode("utf-8" if sys.version_info >= (3, 12, 4) else locale.getencoding())
+        except UnicodeEncodeError:
+            pytest.skip("this Python cannot find a project in such a folder")
+        (site / "_shop.pth").write_bytes(text)
     else:
         mapping = {name: str(source / name) for name in ("shop", "extra")}
         write(site, {"__editable__.shop-1.pth": "import __editable___shop_1_finder; __editable___shop_1_finder.install()\n",

@@ -100,6 +100,16 @@ def test_never_more_than_40_lines_and_the_failures_keep_their_room(failures):
         assert any(line == f"  ... and {failures - len(shown)} more" for line in lines) or len(shown) == failures
 
 
+@pytest.mark.parametrize(("failures", "whole"), [(1, True), (5, True), (30, False)])
+def test_the_way_out_at_the_end_of_a_failure_is_not_cut(failures, whole):
+    """The kit names it last, after the names of tests and files, which may be long."""
+    many = [f"src/{number}.py: {'x' * 600} makes it run first" for number in range(failures)]
+    lines = render(report(step("e2e", *many))).splitlines()
+    assert len(lines) <= 40 and sum(map(len, lines)) < 12_000
+    assert sum(line.endswith("makes it run first") for line in lines) == (failures if whole else 0)
+    assert whole or all(line.endswith("...") for line in lines if "xxx" in line)
+
+
 def test_everything_that_passed_with_many_words_stays_short_too():
     many = [f"name {number}" for number in range(200)]
     steps = [step(name, notes=many) for name in ORDER[:-1]]

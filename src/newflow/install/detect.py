@@ -7,10 +7,14 @@ import json
 import posixpath
 import re
 import shlex
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
+from newflow import config as settings
+from newflow import gitx
 from newflow.checks.runners.pytest import PACKAGES
 from newflow.config import Analyser, Config, Suite
 from newflow.errors import NewflowError
@@ -32,12 +36,13 @@ BROWSERS, BROWSER = "playwright install --with-deps", re.compile(r'^(name = ")?(
 WEB = {"react", "vue", "svelte", "next", "nuxt", "astro", "vite", "gatsby", "preact", "solid-js", "@angular/core", "@sveltejs/kit"}
 
 
-def config(root: Path) -> Config:
-    """For a level without tests the settings name the folder where they will be."""
-    names = survey.names(root)
+def config(root: Path, commit: str | None = None) -> Config:
+    """For a level without tests the settings name the folder where they will be. `commit`: as the project was then, "" is an empty one."""
+    names = survey.names(root) if commit is None else survey.sources([*gitx.files(root, commit)])
+    text = partial(_text, root) if commit is None else partial(_old_text, root, commit)
     suites: dict[str, list[Suite]] = {level: [] for level in LEVELS}
     static = []
-    packages = {place: _package(root, place) for place in _places(names, SCRIPTS, parts=True)}
+    packages = {place: _package(text, place, strict=commit is None) for place in _places(names, SCRIPTS, parts=True)}
     runners = {place: _runner(package) for place, package in packages.items()}
     scripts = _tops([place for place, runner in runners.items() if runner] or [*packages])
     web = {place for place in scripts if WEB & {*_needs(packages[place])} or f"{_prefix(place)}index.html" in names}
@@ -54,7 +59,7 @@ def config(root: Path) -> Config:
         tests = _tests(names, place, SCRIPT_TEST)
         if python and not (runners[place] or tests or place in web):
             continue  # a package.json for tools around a Python project
-        browser = [test for test in tests if "@playwright/test" in _text(root, _prefix(place) + test)]
+        browser = [test for test in tests if "@playwright/test" in text(_prefix(place) + test)]
         found = _levels([test for test in tests if test not in browser], runners[place] or "vitest", place, browser)
         if browser or "@playwright/test" in _needs(packages[place]):
             driven.append(place)
@@ -67,10 +72,45 @@ def config(root: Path) -> Config:
     static += [Analyser("eslint", place) for place in _places(names, ESLINT)]
     return Config(static=(*static, Analyser("semgrep"), Analyser("gitleaks")), unit=tuple(suites["unit"]),
                   integration=tuple(suites["integration"]), contract=tuple(suites["contract"]), e2e=tuple(suites["e2e"]),
-                  ci_setup=tuple(_setup(root, names, driven, python)))
+                  ci_setup=tuple(_setup(text, names, driven, python)))
 
 
-def _setup(root: Path, names: Sequence[str], driven: Iterable[str], python: Iterable[str]) -> Iterator[str]:
+def later(root: Path, known: Config, commit: str) -> Config:
+    """What the project has got since `commit`, the last one before the kit: another language, a part in a folder of its own, a lock file.
+
+    Not what `known`, its settings, name already. And what stood there once and is gone was taken out by the owner.
+    """
+    before, now = config(root, commit), config(root)
+    rows: dict[str, Any] = {}
+    for level in settings.LISTS:
+        old = [row for found in (before, known) for row in getattr(found, level)]
+        new = [row for row in getattr(now, level) if not any(_kind(row) == _kind(other) and _overlap(row.cwd, other.cwd) for other in old)]
+        rows[level] = tuple(row for row in new if not _was_there(root, _written(level, row)))
+    setup = [line for line in now.ci_setup if line not in (*before.ci_setup, *known.ci_setup)]
+    return replace(Config(), **rows, ci_setup=tuple(line for line in setup if not _was_there(root, json.dumps(line, ensure_ascii=False))))
+
+
+def _kind(row: Suite | Analyser) -> str:
+    name = row.tool if isinstance(row, Analyser) else row.runner
+    return "JavaScript" if name in ("vitest", "jest", "node") else name
+
+
+def _overlap(one: str, other: str) -> bool:
+    return len(_tops([posixpath.normpath(one), posixpath.normpath(other)])) == 1
+
+
+def _written(level: str, row: Suite | Analyser) -> str:
+    one: dict[str, Any] = {level: (row,)}
+    return settings.extended("", replace(Config(), **one)).strip()
+
+
+def _was_there(root: Path, text: str) -> bool:
+    """In a commit of the settings, as the kit writes it there, or as an editor of Windows does."""
+    return any(gitx.try_git(root, "log", "-1", "--format=%h", f"-S{form}", "--", settings.FILE)
+               for form in dict.fromkeys([text, text.replace("\n", "\r\n")]))
+
+
+def _setup(text: Callable[[str], str], names: Sequence[str], driven: Iterable[str], python: Iterable[str]) -> Iterator[str]:
     """The commands for the empty Linux computer of GitHub, as far as lock files show them."""
     for place in _places(names, re.compile("|".join(map(re.escape, SCRIPT_LOCKS))), parts=True):
         yield _in(place, next(command for lock, command in SCRIPT_LOCKS.items() if _prefix(place) + lock in names))
@@ -88,7 +128,7 @@ def _setup(root: Path, names: Sequence[str], driven: Iterable[str], python: Iter
         else:
             continue
         yield _in(place, install)
-        if any(BROWSER.search(_text(root, _prefix(place) + file)) for file in files):
+        if any(BROWSER.search(text(_prefix(place) + file)) for file in files):
             yield _in(place, f"{start} {BROWSERS}")
 
 
@@ -135,11 +175,13 @@ def _prefix(place: str) -> str:
     return "" if place == "." else f"{place}/"
 
 
-def _package(root: Path, place: str) -> dict[str, Any]:
+def _package(text: Callable[[str], str], place: str, *, strict: bool) -> dict[str, Any]:
     name = f"{_prefix(place)}package.json"
     try:
-        package = json.loads(_text(root, name).removeprefix("\ufeff") or "{}")
+        package = json.loads(text(name).removeprefix("\ufeff") or "{}")
     except (ValueError, RecursionError) as error:
+        if not strict:  # an old commit, nobody can repair that
+            return {}
         raise NewflowError(f"{name} is not valid JSON: {error}", "repair it, then repeat; nothing was changed") from error
     return package if isinstance(package, dict) else {}
 
@@ -165,3 +207,7 @@ def _text(root: Path, name: str) -> str:
         return pieces.place(root, name).read_bytes().decode("utf-8", "replace")
     except NewflowError:
         return ""
+
+
+def _old_text(root: Path, commit: str, name: str) -> str:
+    return (gitx.read(root, commit, name) or b"").decode("utf-8", "replace")

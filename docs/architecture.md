@@ -114,6 +114,7 @@ def branch(root: Path) -> str | None      # None when detached
 def main_branch(root: Path) -> str        # config value, else origin/HEAD, main, master, current branch
 def work_tree(root: Path) -> str          # tree id of the working folder with untracked, without ignored files; own index file
 def base(root: Path) -> str | None        # commit that counts as "old": see section 7
+def before_installation(root: Path) -> str | None     # the last commit before the kit, "" when there was none, None: nobody knows it
 def ruled(root: Path, path: str, commit: str = "") -> str | None     # text of a protected file as it counts: see section 9
 def files(root: Path, tree: str) -> dict[str, str]            # path -> blob id
 def sizes(root: Path, blobs: Iterable[str]) -> dict[str, int]     # blob id -> bytes
@@ -259,6 +260,9 @@ class TestRun:
     broken: str = ""                                  # the runner itself did not start: readable reason
 def run(suite: Suite, where: Path, *, coverage: bool, only: Sequence[str] = (), stop_first: bool = False,
         timeout: float, env: Mapping[str, str] = {}) -> TestRun
+    # Python programs that a test starts are measured as well. Before a test stops one, and before the run ends, all of them are asked to
+    # write down their last lines: a killed program gets no other moment for it
+def has_tests(suite: Suite, where: Path) -> bool      # False: no file of its language under its paths yet, so nobody starts it
 
 # checks/copies.py
 @contextmanager
@@ -282,12 +286,16 @@ class Report:
 
 Order: `static`, `unit`, `integration`, `contract`, `proof`, `e2e`, `mutation`. The first step that fails ends the run, and it lists all its failures.
 
-- `static`: findings of every analyser minus `baseline.json`. A finding is identified by tool, rule, path and the text of its line, so moved lines are not new. An analyser that did not run is a failure, never a pass. An error in a line that the change did not touch may come from a newer analyser or library: then the same analysers look at the code before the change in a copy, and what they find there too is old. Not when the change brings other packages, for those may have caused it. A renamed file keeps its old errors. Keys are never old. Comments and settings that keep an analyser silent hold nobody, but the report names them.
+- `static`: findings of every analyser minus `baseline.json`. A finding is identified by tool, rule, path and the text of its line, so moved lines are not new. An analyser that did not run is a failure, never a pass. An error in a line that the change did not touch may come from a newer analyser or library: then the same analysers look at the code before the change in a copy, and what they find there too is old. Not when the change brings other packages, for those may have caused it. A renamed file keeps its old errors. Keys are never old. Comments and settings that keep an analyser silent hold nobody, but the report names them. semgrep starts its core for every file of rules, so it gets those of a language as one JSON file (`tools.in_one_file`), and a rule that forbids what `npm install` writes is left out (`NOT_USED`).
 - `unit`, `integration`, `e2e`: at least one test passed, none failed that did not fail before the installation, and the changed lines were executed as the design demands. A test id listed under two levels is a failure.
 - `contract`: the interface of the old and the new tree is computed the same way and compared; tests of the level pass.
 - `proof`: `fix` and `feature`: old sources, new tests, at least one test must fail that passes with the new sources. One from the baseline counts too: it was mended. `refactor`: all tests pass on the old sources too, and the interface is unchanged.
 - Files without line data (browser code, other languages): the file alone is rolled back and at least one test of the level must fail; for a refactoring at least one of up to three broken versions must be caught.
 - `mutation`: at most 50 random mutants on changed lines of code; fast tests only; killed / checked ≥ 60%, or one survivor allowed when there are fewer than five.
+
+Which analysers and suites there are: the installer writes down what `install/detect.py` finds. A project may be empty then, or get a second language or a lock file later, and `static` would pass without its analysers. So `newflow done` first compares what `detect` finds now with what it finds in the last commit before the kit, and adds what is new to the end of `config.toml`: not what the file names already, and not what stood there in an earlier commit and is gone, for then the owner allowed that.
+
+The text of a report has at most 40 lines of 240 characters. The first line of a failure may take 1000 when the failures are few: the way out stands at its end.
 
 ### Running in the background
 
@@ -316,7 +324,7 @@ class Request:                            # runs/<id>/request.json, written by `
 What the guard is for: haste, forgetfulness and shortcuts of an AI or a person in this project, and hostile content of a foreign repository (file names, links, file contents, notes), which must never run code, reach files outside the project or leak a secret. It is not a wall against somebody who rewrites `.git` or the kit itself on purpose: CI repeats every check in a fresh clone and shows the difference.
 
 - Whose settings count: `gitx.ruled` gives the text of `config.toml` or `baseline.json` from the main branch; before the kit has reached the main branch, from the commit that first added the file; never committed, from the working folder. So one edited line in the working folder cannot make new code count as old. `gitx.main_branch`, `gitx.base`, the engine and the git lock read the rules only this way.
-- `guard/policy.py: weakened(old: Snapshot, new: Snapshot) -> list[str]`. A snapshot is the text of `config.toml`, `baseline.json` and the CI template. Weaker means: a lower limit, a removed or changed test suite or analyser, a new baseline entry, a changed CI template. Adding a suite, raising a limit and dropping a baseline entry are free.
+- `guard/policy.py: weakened(old: Snapshot, new: Snapshot) -> list[str]`. A snapshot is the text of `config.toml`, `baseline.json` and the CI template. Weaker means: a lower limit, a removed or changed test suite or analyser, a new baseline entry, a changed CI template. Adding a suite or a command that has to run before one (`before`), raising a limit and dropping a baseline entry are free.
 - `guard/gitlock.py`: hook `reference-transaction` (state `prepared`, only the main branch; the shell part filters so that other updates cost nothing). Refuses when none of these holds: the commit is already on the main branch of a server (a pushed work branch does not count); it is an ancestor of the old value, or was on the main branch before; the difference needs no tests; there is a passing or owner-skipped report for `code_key` of the new tree. Weakened rules need an approval of exactly this content.
 - `guard/push.py`: `pre-push` runs gitleaks over the outgoing commits on every branch, and asks the lock when a push goes straight into the main branch of a server.
 - `checks/gitleaks.py`: what the installation, `static` and the push check share. gitleaks cannot read files with zero bytes, such as UTF-16 of Windows PowerShell, so it gets copies without these bytes; larger ones than 5 MB are named instead. The project's `.gitleaks.toml` counts only at the installation, and `.gitleaksignore` is not read through a link.

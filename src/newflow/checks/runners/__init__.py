@@ -3,6 +3,8 @@
 Every runner is a module of this package with the same `run`, started through the one below.
 """
 
+import os
+import re
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -15,6 +17,8 @@ from newflow.errors import NewflowError
 from newflow.mask import COLOUR, end
 
 STATUS = ("passed", "skipped", "failed")  # the worst one last
+READS = {"pytest": re.compile(r"\.py$"),  # which files can be tests of a runner; `command` may read anything
+         **dict.fromkeys(("vitest", "jest", "node", "playwright"), re.compile(r"\.[cm]?[jt]sx?$"))}
 
 
 @dataclass(frozen=True)
@@ -55,6 +59,14 @@ def run(suite: Suite, where: Path, *, coverage: bool, only: Sequence[str] = (), 
     found: TestRun = runner.run(suite, where, coverage=coverage, only=only, stop_first=stop_first, timeout=left(began, timeout), env=env)
     return replace(found, seconds=time.monotonic() - began, output=COLOUR.sub("", found.output),
                    cases=[replace(case, message=COLOUR.sub("", case.message)) for case in found.cases])
+
+
+def has_tests(suite: Suite, where: Path) -> bool:
+    """Else they are still to be written: the installer names a folder for every level, and in a project of two languages for both."""
+    places, kind = [where / suite.cwd / path for path in suite.paths], READS.get(suite.runner)
+    if not places or kind is None:
+        return not places or any(place.exists() for place in places)
+    return any(place.is_file() or any(kind.search(name) for _, _, names in os.walk(place) for name in names) for place in places)
 
 
 def _variable(entry: str) -> tuple[str, str]:

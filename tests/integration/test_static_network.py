@@ -35,6 +35,8 @@ def test_a_python_project(project):
         write(project, name, TEST)
     write(project, "Новое.py", "type Number = int\n")  # the syntax of Python 3.12
     write(project, "broken.py", "def (:\n    x = = 1\n")
+    npm = '{\n  "name": "web",\n  "devDependencies": {\n    "vitest": "^4.0.1"\n  }\n}\n'
+    write(project, "package.json", npm)  # so `npm install` writes it
     write(project, ".gitignore", "build/\n.env\n")
     write(project, "build/broken.py", "def (:\n")
     write(project, ".env", f"TOKEN={KEY}\n")

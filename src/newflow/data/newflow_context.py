@@ -1,8 +1,8 @@
 """The pytest plugin of NEWFLOW. It works in the Python of the project: 3.9 or newer, without NEWFLOW.
 
 It writes down at once what happens to every test, because after a crash or a time limit pytest itself reports nothing. And it tells
-coverage which test is running, also in the programs that this test starts. On Windows these programs get the time to write down their
-last lines (`sitecustomize.py`) before a test stops them. Its files lie next to it, in a folder made for one run.
+coverage which test is running, also in the programs that this test starts. These programs get the time to write down their last lines
+(`sitecustomize.py`) before a test stops them, and before the whole run ends. Its files lie next to it, in a folder made for one run.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import functools
 import itertools
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -28,6 +29,8 @@ LOG = (HERE / "log").open("a", encoding="utf-8")
 ASK = (HERE / "ask").open("wb", buffering=0)  # the number of the newest question to all measured programs
 NUMBERS = itertools.count(1)
 ASKING = threading.Lock()
+if sys.platform != "win32":  # with one of these a program ends, or the starter of a program that is stopped harder then
+    ENDS = [(number,) for number in (signal.SIGKILL, signal.SIGTERM, signal.SIGINT, signal.SIGQUIT, signal.SIGHUP)]
 
 for stream in (sys.stdout, sys.stderr):  # only these two: a variable of the environment would change the programs under test as well
     stream.reconfigure(encoding="utf-8", errors="backslashreplace", line_buffering=True)  # type: ignore[union-attr]
@@ -117,6 +120,11 @@ class Watch:
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         self.result(report, report.when or "", report.duration)
 
+    @pytest.hookimpl(trylast=True)  # the last fixtures are taken down in this hook as well
+    def pytest_sessionfinish(self) -> None:
+        if self.coverage:
+            ask_for_last_lines()  # what a test has left running is stopped with us
+
     def result(self, report: pytest.TestReport | pytest.CollectReport, when: str, seconds: float) -> None:
         note(test=self.name(report.nodeid), when=when, outcome=report.outcome, seconds=seconds, message=message(report))
 
@@ -138,10 +146,12 @@ def message(report: pytest.TestReport | pytest.CollectReport) -> str:
 
 
 def keep_last_lines() -> None:
-    changes: list[tuple[Any, str, Callable[..., Any]]] = [(subprocess.Popen, "__init__", with_this_folder)]
-    if sys.platform == "win32":  # where a stopped program gets no moment for a last word
-        import _winapi  # subprocess and multiprocessing both stop their programs through it
-        changes += [(_winapi, "TerminateProcess", after_last_lines), (os, "kill", after_last_lines)]
+    changes: list[tuple[Any, str, Callable[..., Any]]] = [(subprocess.Popen, "__init__", with_this_folder), (os, "kill", after_last_lines)]
+    if sys.platform == "win32":
+        import _winapi  # subprocess and multiprocessing both stop their programs through it, elsewhere through `os.kill`
+        changes.append((_winapi, "TerminateProcess", after_last_lines))
+    else:
+        changes.append((os, "killpg", after_last_lines))
     for owner, name, change in changes:
         setattr(owner, name, change(getattr(owner, name)))
 
@@ -149,7 +159,8 @@ def keep_last_lines() -> None:
 def after_last_lines(stop: Callable[..., Any]) -> Callable[..., Any]:
     @functools.wraps(stop)
     def ask_and_stop(*args: Any) -> Any:
-        ask_for_last_lines()
+        if sys.platform == "win32" or args[1:] in ENDS:
+            ask_for_last_lines()
         return stop(*args)
 
     return ask_and_stop
@@ -173,10 +184,16 @@ def ask_for_last_lines() -> None:
 def silent(file: Path, number: bytes) -> bool:
     """The program of this file runs and has not answered yet."""
     try:
-        if file.read_bytes() != number:
+        if file.read_bytes() == number:
+            return False
+        if sys.platform == "win32":
             file.unlink()  # refused as long as the program runs, because it keeps this file open
+        else:
+            import fcntl
+            with file.open("rb") as other:
+                fcntl.flock(other, fcntl.LOCK_SH | fcntl.LOCK_NB)  # refused as well, because the program has locked it
     except OSError as error:
-        return isinstance(error, PermissionError)
+        return isinstance(error, (PermissionError, BlockingIOError))
     return False
 
 

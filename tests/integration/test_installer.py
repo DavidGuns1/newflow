@@ -476,16 +476,17 @@ def test_dependencies_large_files_and_foreign_repositories_stay_out(folder, comp
 
 def test_dependencies_that_come_with_the_first_tests_stay_out(project):
     """Nobody may think of .gitignore then. What the team keeps in git, or wants there, stays its own business."""
-    put(project, ".gitignore", ".tox\n!.turbo/\n")
+    put(project, ".gitignore", ".tox\n!.turbo/\n/.venv/\n!web/.next/cache\n**/.nuxt\n")
     put(project, "old/bower_components/a.js")
     git(project, "add", ".")
     git(project, "commit", "-qm", "second")
     (project / ".git/info/exclude").write_text(".gradle\n")  # on this computer only
     told = owner(installer.install(project))
     block = installer._rules_of_block(project)
-    assert {"node_modules/", ".venv/", ".gradle/"} <= {*block} and {"bower_components/", ".tox/", ".turbo/"}.isdisjoint(block)
+    assert {"node_modules/", ".venv/", ".gradle/"} <= {*block}  # the rule of the project is about one .venv, ours is about all
+    assert {"bower_components/", ".tox/", ".turbo/", ".next/", ".nuxt/"}.isdisjoint(block)
     assert "node_modules" not in told
-    for name in ("web/node_modules/a/i.js", ".venv/lib/a.py", "old/bower_components/b.js"):
+    for name in ("web/node_modules/a/i.js", "api/.venv/lib/a.py", "old/bower_components/b.js"):
         put(project, name)
     assert git(project, "status", "--short", "--untracked-files=all") == "?? old/bower_components/b.js"
     [said] = [line for line in installer.uninstall(project) if "git снова видит" in line]
@@ -527,7 +528,7 @@ def test_folders_that_the_tests_of_the_project_leave_behind_are_named(project, m
     put(project, "web/dist/app.min.js")
     monkeypatch.setattr(baseline, "make", make)
     told = owner(installer.install(project))
-    assert (": /web/dist/." in told, ": __pycache__/, /api/dist/." in told, told.count("/dist/")) == (True, True, 2)
+    assert (": /web/dist/." in told, ": /api/dist/." in told, told.count("/dist/")) == (True, True, 2)
     assert git(project, "status", "--short") == ""
 
 
@@ -693,8 +694,9 @@ def test_a_clone_hears_of_a_key_in_the_history_too(project, tmp_path):
     installer.install(project)
     clone = tmp_path / "клон"
     git(tmp_path, "clone", "-q", str(project), str(clone))
-    told = owner(installer.install(clone))
-    assert "old.py" in told and "/hooks" in told
+    lines = installer.install(clone)
+    assert "old.py" in owner(lines) and "/hooks" in owner(lines)
+    assert lines[-1] == f"NEWFLOW {__version__} is installed in this project"  # INSTALL.md tells the AI to wait for it
 
 
 def test_a_later_call_goes_on_when_nobody_can_look_for_keys(project):
@@ -703,6 +705,7 @@ def test_a_later_call_goes_on_when_nobody_can_look_for_keys(project):
     lines = installer.install(project)
     assert [line for line in lines if line.startswith(f"{installer.MISSING}: the look for keys")]
     assert [line for line in lines if "NEWFLOW is in this project already" in line]
+    assert "something is missing" in lines[-1]
 
 
 def test_a_commit_that_fails_does_not_hide_the_report(project, monkeypatch):
@@ -1451,6 +1454,17 @@ def test_a_map_that_cannot_be_drawn_does_not_stay_a_secret(project, computer):
     assert "code map in the background" not in "\n".join(installer.install(project))
 
 
+def test_a_map_that_is_still_drawn_does_not_come_back_after_uninstall(project, computer):
+    """Somebody tries the kit and takes it out again at once. A large project takes Graphify a minute."""
+    script = computer / "graphify" / "fake_graphify.py"
+    works = script.read_text(encoding="utf-8")
+    script.write_text(f'import sys, time\nif sys.argv[1] == "extract":\n    time.sleep(100)\n{works}', encoding="utf-8")
+    installer.install(project)
+    assert machine.last_drawing(project)[0]
+    installer.uninstall(project)
+    assert (machine.last_drawing(project)[0], (project / "graphify-out").exists()) == (0, False)
+
+
 def drawn(project):
     end = time.monotonic() + 60
     while machine.last_drawing(project)[0]:
@@ -1528,7 +1542,8 @@ def test_a_login_shell_tells_what_new_terminals_find(tmp_path, monkeypatch, line
     monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("SHELL", str(shell))
     monkeypatch.setattr(machine, "new_terminals", NEW_TERMINALS)
-    monkeypatch.setattr(sys, "platform", "linux")
+    if windows:
+        monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setattr(tools, "uv", lambda: "/opt/my tools/uv")
     if len(lines) > 1:
         assert machine.on_path() == []

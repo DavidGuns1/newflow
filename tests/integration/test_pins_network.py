@@ -44,11 +44,18 @@ def test_semgrep_uses_our_rules_and_leaves_the_home_folder_alone(sandbox, projec
     (project / "src" / "app.py").write_text("import subprocess\n\n\ndef go(x):\n    subprocess.call(x, shell=True)\n", encoding="utf-8")
     [rules] = tools.semgrep_rules(["python"])
     before = strangers(sandbox)
-    command = [*tools.python_tool("semgrep"), "scan", "--json", "--quiet", "--config", str(rules), "src"]
-    answer = proc.run(command, project, env=tools.quiet_env())
-    found = json.loads(answer.out[answer.out.index("{"):])["results"]
-    ids = {result["check_id"].partition(f".{rules.parent.name}.")[2] for result in found}
-    assert "python.lang.security.audit.subprocess-shell-true" in ids
+    one = tools.in_one_file(rules)
+    answers = []
+    for place in (rules, one):
+        command = [*tools.python_tool("semgrep"), "scan", "--json", "--time", "--quiet", "--config", str(place), "src"]
+        done = proc.run(command, project, env=tools.quiet_env())
+        answer = json.loads(done.out[done.out.index("{"):])
+        answers.append((answer["results"], sorted(json.dumps(rule) for rule in answer["time"]["rules"])))
+    assert "python.lang.security.audit.subprocess-shell-true" in {
+        result["check_id"].partition(f".{rules.parent.name}.")[2] for result in answers[0][0]}
+    assert one == rules.parent / "python.json"
+    assert answers[0] == answers[1]  # the same findings, and the same names of all rules
+    assert len(answers[0][1]) > 200
     assert strangers(sandbox) == before
 
 

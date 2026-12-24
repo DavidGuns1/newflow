@@ -3,6 +3,8 @@
 Coverage writes when a program ends by itself; Windows gives a stopped one no such moment, and neither does SIGKILL. So a thread writes
 down what is new, again and again, into a file of its own. It only reads what coverage has collected: `Coverage.save` called beside the
 running program loses lines in every version before 7.18. `newflow_context.py` asks for the last lines, `coverage_lines.py` reads them.
+
+The program does not know about us. It may fork, or close all files that it finds open and use their numbers for its own.
 """
 
 from __future__ import annotations
@@ -21,22 +23,52 @@ from typing import Any
 
 HERE = Path(__file__).parent
 PERIOD = 0.1
+held: tuple[int, Path] | None = None  # the open file that says that we live
 
 
 def begin() -> None:
+    let_go()  # after a fork: the file of the parent, who would live as long as we do
     coverage = sys.modules.get("coverage")
     running = coverage and coverage.Coverage.current()
     if running and Path(running.get_option("run:data_file")).parent == HERE:  # and not a measurement of somebody else
-        alive = -1
-        if sys.platform == "win32":  # as long as this file is open, nobody can delete it: so the one who asks knows that we live
-            alive = os.open(HERE / f"alive-{os.getpid()}", os.O_CREAT | os.O_WRONLY)
-        else:  # what Python 3.12 says about a fork beside a second thread, but this one holds nothing that the new process could wait for
+        if sys.platform != "win32":
+            # What Python 3.12 says about a fork beside a second thread, but this one holds nothing that the new process could wait for.
             warnings.filterwarnings("ignore", r"This process .* is multi-threaded", DeprecationWarning)
+        alive = HERE / f"alive-{os.getpid()}"
+        hold(alive)
         # Not a `threading.Thread`: a program that waits for all its threads must not see this one.
         _thread.start_new_thread(write_down, (running, HERE / f"lines-{os.getpid()}", alive))
 
 
-def write_down(coverage: Any, file: Path, alive: int) -> None:
+def hold(file: Path) -> None:
+    """As long as this program runs, nobody can delete the file (Windows) or lock it (elsewhere): so the one who asks knows that we live."""
+    global held
+    try:
+        if sys.platform == "win32":
+            held = os.open(file, os.O_CREAT | os.O_WRONLY), file
+        else:
+            import fcntl
+            draft = file.with_name(f"new-{os.getpid()}")  # it gets its name when it is locked, or we could be taken for dead
+            held = os.open(draft, os.O_CREAT | os.O_WRONLY, 0o600), file
+            fcntl.flock(held[0], fcntl.LOCK_EX | fcntl.LOCK_NB)
+            draft.rename(file)
+    except OSError:  # no more files, or a disk without locks: then nobody asks us, and the last tenth of a second may be missing
+        let_go()
+
+
+def let_go() -> None:
+    global held
+    if held:
+        number, file = held
+        held = None
+        try:
+            if os.path.samestat(os.fstat(number), file.stat()):  # else it belongs to the program now
+                os.close(number)
+        except OSError:
+            pass
+
+
+def write_down(coverage: Any, file: Path, alive: Path) -> None:
     if sys.platform != "win32":
         signal.pthread_sigmask(signal.SIG_BLOCK, signal.valid_signals())  # they are meant for the threads of the program
     known: dict[str, set[int]] = {}
@@ -51,15 +83,12 @@ def write_down(coverage: Any, file: Path, alive: int) -> None:
                 continue
             for name, lines in new.items():
                 known.setdefault(name, set()).update(lines)
-            if alive >= 0 and asked != answered:
-                os.lseek(alive, 0, os.SEEK_SET)
-                os.write(alive, asked)
+            if asked != answered and answer(alive, asked):
                 answered = asked
     except Exception as error:  # a coverage that works differently: the reader of the file says so
         add(file, f"{type(error).__name__}: {error}")
     finally:
-        if alive >= 0:
-            os.close(alive)
+        let_go()
 
 
 def question() -> bytes:
@@ -67,6 +96,16 @@ def question() -> bytes:
         return (HERE / "ask").read_bytes()
     except OSError:  # nobody has asked yet
         return b""
+
+
+def answer(file: Path, asked: bytes) -> bool:
+    """By the name of the file: its number may belong to the program now."""
+    try:
+        with file.open("r+b", buffering=0) as out:
+            out.write(asked)
+    except OSError:
+        return False
+    return True
 
 
 def add(file: Path, what: object) -> bool:

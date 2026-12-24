@@ -16,6 +16,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from newflow import __version__, config, gitx, ides, mask, paths, proc, textio, tokens, tools
 from newflow.brain import notes, store
 from newflow.catalog import library, updates
+from newflow.checks import runners
 from newflow.checks.runners import node, vitest
 from newflow.checks.runners.pytest import PACKAGES, install_command
 from newflow.config import Config, Suite
@@ -194,13 +195,13 @@ def _map(root: Path) -> Answer:
         fix = f"OWNER: Graphify старше проверенного, он общий для всех проектов. Обновить: {tools.renew_graphify()}"
         return "warn", f"Graphify {program.version} is older than the checked {pin}{lost}", fix
     if not _here(root, machine.MAP):
-        busy, said = machine.last_drawing(root) or (False, "")
+        busy, said = machine.last_drawing(root) or (0, "")
         if busy:
             return "warn", "Graphify is drawing the code map at this moment", "repeat `newflow doctor` in a minute"
         if said:
             fix = f"repair that, then {INSTALL}. More in {machine.map_log(root)}"
             return "warn", f"there is no code map, although Graphify has ended: {said}", fix
-        return "warn", "there is no code map yet", INSTALL
+        return "warn", "there is no code map yet", f"it comes a minute after a commit of code; if not, {INSTALL}"
     return "ok", f"built, Graphify {program.version}", ""
 
 
@@ -235,7 +236,8 @@ def _static(root: Path, settings: Config) -> Answer:
 
 def _level(root: Path, level: str, suites: Sequence[Suite], listed: Callable[[], list[str]], able: Able) -> Answer:
     if not suites:
-        return "warn", "no tests are configured", f"add [[{level}]] to {config.FILE}"
+        return "warn", "no tests are configured", (f"`newflow done` adds [[{level}]] to {config.FILE} together with the first code in "
+                                                   "Python or JavaScript; for another language add it yourself")
     answers = able(suites)
     if not answers:
         places = ", ".join(posixpath.join(suite.cwd, path).removeprefix("./") for suite in suites for path in suite.paths or (".",))
@@ -257,9 +259,10 @@ def _able(root: Path, listed: Callable[[], list[str]], ready: Callable[[Suite], 
 def _tests(root: Path, suite: Suite, files: Iterable[str]) -> Iterator[str]:
     """Chosen from the list of git, so a path in the settings of a stranger leads nowhere else."""
     places = [posixpath.normpath(posixpath.join(suite.cwd, path)) for path in suite.paths or (".",)]
+    kind = runners.READS.get(suite.runner)
     for file in files:
         inside = any(place in (".", file) or file.startswith(f"{place}/") for place in places)
-        if not inside or not (suite.runner == "command" or TEST.search(posixpath.basename(file))):
+        if not inside or kind and not (kind.search(file) and TEST.search(posixpath.basename(file))):
             continue
         name = PurePosixPath(posixpath.relpath(file, suite.cwd))
         if not any(fnmatch(str(part), pattern) for part in (name, *name.parents) for pattern in suite.exclude) and _here(root, file):

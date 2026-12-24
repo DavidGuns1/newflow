@@ -151,4 +151,4 @@ def test_a_file_for_the_browser_needs_a_test_that_notices_it(shop_ts):
     """No process of Node.js loads it, so nobody knows its lines."""
     shop_ts.edit("src/menu.ts", "'open'", "'shown'")
     _, steps, said = shop_ts.check("fix")
-    assert [*steps] == ["static", "unit"] and "src/menu.ts" in said and "no test fails when this file alone is as before" in said
+    assert [*steps] == ["static", "unit"] and "src/menu.ts" in said and "no unit test fails when this file alone is as before" in said

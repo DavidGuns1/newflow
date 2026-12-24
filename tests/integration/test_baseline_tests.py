@@ -29,10 +29,11 @@ def test_failing_tests_of_every_level_are_written_down(project):
     write(project, "tests/unit/test_a.py", "def test_good():\n    pass\n\n\ndef test_цена():\n    assert 1 == 2\n")
     write(project, "tests/unit/test_lost.py", "import nowhere\n")
     write(project, "tests/e2e/test_b.py", "import pytest\n\n\n@pytest.mark.parametrize('n', [1, 2])\ndef test_n(n):\n    assert n == 1\n")
-    config = Config(unit=(suite("tests/unit"),), integration=(suite("tests/integration"),), e2e=(suite("tests/e2e"),))
+    config = Config(unit=(suite("tests/unit"), Suite("jest", paths=("tests/unit",))), integration=(suite("tests/integration"),),
+                    e2e=(suite("tests/e2e"),))
     old = baseline.make(project, config)
     assert old["tests"] == ["tests/e2e/test_b.py::test_n[2]", "tests/unit/test_a.py::test_цена", "tests/unit/test_lost.py"]
-    assert old["broken"] == []  # and nothing about a folder for tests that does not exist yet
+    assert old["broken"] == []  # and nothing about tests that do not exist yet: a whole folder, or those of the second language
 
 
 def test_a_suite_that_does_not_start_is_written_down_and_stops_nothing(project):

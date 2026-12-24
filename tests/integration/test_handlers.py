@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from newflow import gitx, paths
+from newflow import flow, gitx, paths
 from newflow.brain import hints
 from newflow.flow import Flow
 from newflow.guard import gitlock
@@ -26,11 +26,10 @@ class World:
     def __init__(self, root: Path) -> None:
         self.root, self.flow, self.now = root, Flow(root), time.time() + 1000
 
-    def time(self) -> float:
-        return self.now
+    sleep, monotonic = staticmethod(time.sleep), staticmethod(time.monotonic)
 
-    def sleep(self, seconds: float) -> None:
-        time.sleep(seconds)
+    def time(self) -> float:  # from here on `time` is this method
+        return self.now
 
     def write(self, name: str, text: str = "changed\n") -> None:
         file = self.root / name
@@ -71,6 +70,7 @@ class World:
 def world(project: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
     world = World(project)
     monkeypatch.setattr(handlers, "time", world)
+    monkeypatch.setattr(flow, "time", world)  # else its rows would come from the future, and it takes none
     world.send("start")
     yield world
     world.flow.close()

@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import conftest
+import pytest
 
 TOOL = Path(__file__).parents[2] / "tools" / "sandbox.py"
 
@@ -37,7 +38,13 @@ def test_wrapper_gives_the_command_another_home_and_its_exit_code(tmp_path):
     assert Path(run.stdout.strip()) == (tmp_path / "h").resolve()
 
 
-def test_wrapper_refuses_the_real_home():
-    run = wrapper("--home", str(Path.home()), "--", sys.executable, "-V")
+@pytest.mark.parametrize("name", ["home", "more/../home"])
+def test_wrapper_refuses_the_real_home(tmp_path, monkeypatch, name):
+    """Under each of its names: /var is a link on macOS, and Windows has short names."""
+    for folder in ("home", "more"):
+        (tmp_path / folder).mkdir()
+    for variable in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(variable, str(tmp_path / name))
+    run = wrapper("--home", str(tmp_path / "home"), "--", sys.executable, "-V")
     assert run.returncode == 2
     assert "real home" in run.stderr

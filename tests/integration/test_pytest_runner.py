@@ -145,26 +145,85 @@ def test_a_server_that_its_test_terminates(root):
             server.wait()
     """)
     run = start(root, coverage=True)
-    assert (run.ok, run.executed["server.py"]) == (True, {2, 3, 4})
+    assert (run.ok, run.executed["server.py"] - {4}) == (True, {2, 3})  # the end may come before the last line begins
 
 
-def test_every_way_to_stop_a_server_keeps_the_lines_of_its_requests(root):
+@pytest.fixture
+def period(tmp_path, monkeypatch):
+    """Changes how often a program writes down its lines. With a long time only those are there that somebody has asked for."""
+    def change(seconds):
+        data = Path(shutil.copytree(pytest_runner.DATA, tmp_path / "data"))
+        text = (data / "sitecustomize.py").read_text(encoding="utf-8")
+        assert "\nPERIOD = 0.1\n" in text
+        (data / "sitecustomize.py").write_text(text.replace("\nPERIOD = 0.1\n", f"\nPERIOD = {seconds}\n"), encoding="utf-8")
+        monkeypatch.setattr(pytest_runner, "DATA", data)
+        return data
+
+    return change
+
+
+def test_every_way_to_stop_a_server_keeps_the_lines_of_its_requests(root, period):
     shutil.copytree(SAMPLES / "web", root, dirs_exist_ok=True)
+    period(0.5)
     run = start(root, "tests", coverage=True)
+    assert [f"{case.id}: {case.message}" for case in run.cases if case.status == "failed"] == []
     assert (run.ok, run.broken) == (True, "")
     ran = {name for name, status in statuses(run).items() if status == "passed"}
-    assert len(ran) == (16 if proc.WINDOWS else 15)
-    lost = {line: ran - run.by_line["server.py"].get(line, set()) for line in range(10, 15)}
-    assert lost == dict.fromkeys(range(10, 15), set())  # do_GET, in the program of every single test
-    assert not run.executed["server.py"] & {17}  # do_POST
+    assert len(ran) == (17 if proc.WINDOWS else 16)
+    lost = {line: ran - run.by_line["server.py"].get(line, set()) for line in range(11, 16)}
+    assert lost == dict.fromkeys(range(11, 16), set())  # do_GET, in the program of every single test
+    assert not run.executed["server.py"] & {18}  # do_POST
 
 
-def test_a_program_that_ends_by_itself_notices_nothing(root, tmp_path, monkeypatch):
-    data = Path(shutil.copytree(pytest_runner.DATA, tmp_path / "data"))
-    text = (data / "sitecustomize.py").read_text(encoding="utf-8")
-    assert "\nPERIOD = 0.1" in text
-    (data / "sitecustomize.py").write_text(text.replace("\nPERIOD = 0.1", "\nPERIOD = 600"), encoding="utf-8")
-    monkeypatch.setattr(pytest_runner, "DATA", data)  # whoever waits for the thread now waits for ten minutes
+@pytest.mark.skipif(proc.WINDOWS, reason="a program there cannot make a copy of itself")
+def test_a_program_that_copies_itself_or_closes_every_file(root):
+    write(root, copies="""
+        import os, time
+        child = os.fork()
+        if child:
+            print(child, flush=True)
+            os._exit(0)
+        time.sleep(600)
+    """, closes="""
+        import os, time
+        os.closerange(3, 30)
+        with open("mine.txt", "w") as mine:  # and it gets the number of the file that says that we live
+            mine.write("mine")
+            mine.flush()
+            if not os.fork():
+                mine.write(" and of my child")
+                mine.flush()
+                os._exit(0)
+            os.wait()
+            time.sleep(0.5)  # long enough to answer the question of the first test
+            print("ready", flush=True)
+            time.sleep(600)
+    """, test_a="""
+        import os, signal, subprocess, sys, time
+        from pathlib import Path
+
+        def test_copies():
+            program = subprocess.Popen([sys.executable, "copies.py"], stdout=subprocess.PIPE)
+            child = int(program.stdout.readline())
+            program.wait()
+            began = time.monotonic()
+            os.kill(child, signal.SIGKILL)
+            assert time.monotonic() - began < 5, "somebody has waited for an answer of the parent, who is gone"
+
+        def test_closes():
+            program = subprocess.Popen([sys.executable, "closes.py"], stdout=subprocess.PIPE)
+            assert program.stdout.readline() == b"ready\\n"
+            program.kill()
+            assert Path("mine.txt").read_text() == "mine and of my child"
+    """)
+    run = start(root, coverage=True)
+    assert (run.ok, run.broken) == (True, ""), run.output
+    assert {2, 3, 4, 5, 6, 7} <= run.executed["copies.py"]
+    assert set(range(2, 13)) <= run.executed["closes.py"]  # not surely what came after its pause: nobody can ask this one
+
+
+def test_a_program_that_ends_by_itself_notices_nothing(root, period):
+    data = period(600)  # whoever waits for the thread now waits for ten minutes
     write(root, own__sitecustomize="import builtins\nbuiltins.own = 'loaded'\n", program="""
         import os, threading
         if hasattr(os, "fork") and not os.fork(): os._exit(0)

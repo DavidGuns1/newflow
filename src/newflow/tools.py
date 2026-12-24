@@ -25,6 +25,21 @@ BIGGEST = 200_000_000  # bytes of a download, and of what is unpacked from it
 DAY = 86_400
 MACHINES = {"amd64": "x64", "x86_64": "x64", "arm64": "arm64", "aarch64": "arm64", "armv7l": "armv7", "armv6l": "armv6",
             "i386": "x32", "i686": "x32", "x86": "x32"}
+# Runs in the Python of semgrep: its own way to read a rule, and the name that the rule gets when semgrep is given the folder.
+TOGETHER = """
+import json, os, sys
+from pathlib import Path
+from semgrep.rule_lang import parse_yaml_preserve_spans
+folder, rules = Path(sys.argv[1]), []
+for file in sorted(folder.rglob("*.y*ml")):
+    above = file.parent.relative_to(folder.parent).parts
+    for rule in parse_yaml_preserve_spans(file.read_text(encoding="utf-8"), str(file)).unroll_dict()["rules"]:
+        rules.append({**rule, "id": ".".join([*above, rule["id"]])})
+with open(sys.argv[2], "x", encoding="utf-8") as out:
+    json.dump({"rules": rules}, out)
+    out.flush()
+    os.fsync(out.fileno())
+"""
 
 
 @dataclass(frozen=True)
@@ -128,6 +143,26 @@ def semgrep_rules(languages: Iterable[str]) -> list[Path]:
     if "typescript" in wanted:  # most rules for both languages lie in the folder of the older one
         wanted.add("javascript")
     return sorted(path for path in folder.iterdir() if path.name in wanted)
+
+
+def in_one_file(folder: Path) -> Path:
+    """The same rules in one JSON file, made at the first use.
+
+    semgrep checks every file of rules by a start of its core. For Python these are 248: 11 seconds on Linux and 30 on Windows, and one file
+    takes 2 and 4.
+    """
+    place = folder.with_name(f"{folder.name}.json")
+    if not place.exists():
+        from newflow import textio
+
+        with _draft(folder.parent) as draft:
+            command = [*python_tool("semgrep")[:-1], "python", "-I", "-X", "utf8", "-c", TOGETHER, str(folder), str(draft)]
+            done = proc.run(command, Path.home(), env=quiet_env(), timeout=LONGEST)
+            if done.code:
+                textio.append_error("semgrep", f"its rules for {folder.name} stay in many files, which is slow: {done.out[-2000:]}")
+                return folder
+            _settle(draft, place)
+    return place
 
 
 def is_rule(name: str) -> bool:

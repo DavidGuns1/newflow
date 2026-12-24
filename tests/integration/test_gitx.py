@@ -236,6 +236,14 @@ def test_what_was_there_before_the_installation_is_old(project):
     assert gitx.base(project) == before
 
 
+def test_the_last_commit_before_the_installation(project):
+    assert gitx.before_installation(project) is None
+    first = git(project, "rev-parse", "HEAD")
+    for commit, said in ((first, first), ("", ""), ("1" * 40, None), ("main", None)):  # the third one: of a history that was cut off
+        write(project, ".newflow/baseline.json", json.dumps({"version": 1, "commit": commit, "findings": [], "tests": []}))
+        assert gitx.before_installation(project) == said
+
+
 def test_a_baseline_commit_that_is_not_between_main_and_head_does_not_count(project):
     first = git(project, "rev-parse", "HEAD")
     write(project, "a.py", "a = 1\n")
@@ -916,11 +924,11 @@ def test_read_goes_on_when_its_git_was_stopped(project, monkeypatch):
     content = (project / "src" / "app.py").read_bytes()
     assert gitx.read(project, "HEAD", "src/app.py") == content
     assert gitx._reader
-    gitx._reader[1].kill()
+    proc.kill_tree(gitx._reader[1].pid)  # the `git` of Windows may only start another one, which does the work
     gitx._reader[1].wait()
     assert gitx.read(project, "HEAD", "src/app.py") == content
 
-    gitx._reader[1].kill()
+    proc.kill_tree(gitx._reader[1].pid)
     gitx._reader[1].wait()
     monkeypatch.setattr(subprocess.Popen, "poll", lambda self: None)  # it ended a moment later, in the middle of the question
     with pytest.raises(NewflowError, match=r"git ended .*src/app\.py"):

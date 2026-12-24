@@ -37,9 +37,9 @@ def step(root: Path, base: str, tree: str, change_type: str, changes: Sequence[C
 
 
 def alone(root: Path, base: str, tree: str, change_type: str, files: Sequence[Change], suites: Sequence[Suite], baseline: Baseline, *,
-          proof: Mapping[str, str], timeout: float) -> Step:
+          level: str, proof: Mapping[str, str], timeout: float) -> Step:
     """For code whose executed lines no runner can tell: a test of these suites, those of one level, has to notice every file alone."""
-    return _Bench(root, base, tree, change_type == "refactor", [], suites, baseline, proof, timeout).check(files)
+    return _Bench(root, base, tree, change_type == "refactor", [], suites, baseline, proof, timeout, level).check(files)
 
 
 @dataclass
@@ -55,6 +55,7 @@ class _Bench:
     baseline: Baseline
     proof: Mapping[str, str]
     timeout: float
+    level: str = ""  # "": a test of any level will do
     began: float = field(default_factory=time.monotonic)
     result: Step = field(default_factory=lambda: Step("proof", False, {"tests": [], "files": {}}, [], [], 0.0))
     copy: copies.Copy = field(init=False)
@@ -72,8 +73,7 @@ class _Bench:
             try:
                 with copies.copy(self.root, self.tree) as self.copy:
                     notes = self.copy.notes
-                    self.suites = [suite for suite in self.suites if not suite.paths or any(
-                        (self.copy.path / suite.cwd / path).exists() for path in suite.paths)]  # some are still to be written
+                    self.suites = [suite for suite in self.suites if runners.has_tests(suite, self.copy.path)]
                     if self.refactor:
                         self._makes_no_difference(code)
                     elif code:
@@ -132,8 +132,8 @@ class _Bench:
                     self.result.facts["files"][change.path] = tests[0]
                     return
         when = "some of its changed lines are missing" if self.refactor else "this file alone is as before"
-        self.result.failures.append(f"{change.path}: no test fails when {when}. Write one that notices the change; "
-                                    f"`--proof {change.path}=<test>` makes it run first.")
+        self.result.failures.append(f"{change.path}: no {f'{self.level} test'.strip()} fails when {when}. Write one that notices the "
+                                    f"change; `--proof {change.path}=<test>` makes it run first.")
 
     def _order(self, named: Iterable[str]) -> Iterator[tuple[Suite, list[str]]]:
         """First the tests that were named, then all, level after level."""

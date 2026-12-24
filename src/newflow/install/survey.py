@@ -89,14 +89,12 @@ def look(root: Path, leaks: Mapping[str, str] = {}) -> Survey:
         states = changed(root, at)
         tracked = _listed(root, at, "--cached")
         ignored = _listed(root, at, "--others", "--ignored", "--exclude-standard", "--directory")
-        # -v names the file with the rule: one of this computer alone does not count, and one that begins with ! is a decision too
-        matches = gitx.try_git(root, *at, "check-ignore", "-v", *(f"{name}/x" for name in JUNK)) or ""
     new = [name for name, state in states.items() if state == "??"]
     seen, used = ({folder for name in names for folder in name.split("/")[:-1]} for names in (new, tracked))
     decided = used | _mentioned(root, [*tracked, *new])
     junk = [*(name for name in JUNK if name in seen - used), *(name for name in generated(new) if name.rpartition("/")[2] not in decided)]
     found = Survey([], ignored, junk, {}, [], {}, [name for name in tracked if name not in states and _secret(name, leaks)],
-                   [name for name in JUNK if name not in used and not re.search(rf"^\.gitignore:.*\t{re.escape(name)}/x$", matches, re.M)])
+                   [name for name in JUNK if name not in used and not _settled(root, name)])
     for name, state in states.items():
         if _inside(name, junk):
             continue
@@ -176,6 +174,10 @@ def names(root: Path, junk: Collection[str] | None = None) -> list[str]:
     """The files that are under git or would be, without `junk`: by itself everything that looks like dependencies and build results."""
     with view(root) as at:
         listed = _listed(root, at, "--cached", "--others", "--exclude-standard")
+    return sources(listed, junk)
+
+
+def sources(listed: Sequence[str], junk: Collection[str] | None = None) -> list[str]:
     without = {*JUNK, *generated(listed)} if junk is None else {*junk}
     return [name for name in dict.fromkeys(listed) if not _inside(name, without)]
 
@@ -194,13 +196,23 @@ def generated(names: Iterable[str]) -> list[str]:
 
 def _mentioned(root: Path, names: Iterable[str]) -> set[str]:
     """Those names of MIXED that a .gitignore of the project mentions in any way: its owner has decided. Our own lines do not count."""
-    texts = []
-    for name in (".gitignore", *(name for name in names if name.endswith("/.gitignore"))):
-        if not paths.is_link(root / name):
-            with suppress(OSError):
-                text = (root / name).read_bytes().decode("utf-8", "replace")
-                texts.append(textio.drop_block(text, *MARKS) if name == ".gitignore" else text)
+    texts = [_own_rules(root, name) for name in (".gitignore", *(name for name in names if name.endswith("/.gitignore")))]
     return {name for name in MIXED if any(re.search(rf"(?<![\w.]){name}(?!\.?\w)", text) for text in texts)}  # .env and env.py are others
+
+
+def _settled(root: Path, name: str) -> bool:
+    """The project hides such a folder wherever it comes up, or wants one of them in git. Text tells: git is silent about a folder that
+    does not exist yet, and a rule of this computer alone does not count."""
+    folder = re.escape(name)
+    return re.search(rf"^(?:(?:\*\*/)?{folder}/?|!(?:.*/)?{folder}(?:/.*)?)\s*$", _own_rules(root, ".gitignore"), re.M) is not None
+
+
+def _own_rules(root: Path, file: str) -> str:
+    """A .gitignore without our lines."""
+    if not paths.is_link(root / file):
+        with suppress(OSError):
+            return textio.drop_block((root / file).read_bytes().decode("utf-8", "replace"), *MARKS)
+    return ""
 
 
 def _inside(name: str, junk: Collection[str]) -> bool:

@@ -1,7 +1,8 @@
 """A web server that never ends by itself: whoever starts it has to stop it."""
 
 import sys
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
+from socketserver import TCPServer  # HTTPServer asks for the name of this computer, and that can take half a minute on macOS
 from threading import Thread
 
 
@@ -18,8 +19,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(tell):
-    server = HTTPServer(("127.0.0.1", 0), Handler)
-    tell(server.server_port)
+    server = TCPServer(("127.0.0.1", 0), Handler)
+    tell(server.server_address[1])
     server.serve_forever()
 
 

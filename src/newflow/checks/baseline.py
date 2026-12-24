@@ -83,8 +83,8 @@ def _tests(root: Path, config: Config) -> tuple[set[str], list[str]]:
     broken = []
     for level in ("unit", "integration", "contract", "e2e"):
         for suite in getattr(config, level):
-            if suite.paths and not any((root / suite.cwd / path).exists() for path in suite.paths):
-                continue  # the installer names folders for tests that are still to be written
+            if not runners.has_tests(suite, root):
+                continue
             try:
                 result = runners.run(suite, root, coverage=False, timeout=runners.left(began, limit))
                 cases, reason = result.cases, result.broken

@@ -29,6 +29,7 @@ NO_WINDOW, SUSPENDED, BREAKAWAY = (0x08000000, 0x00000004, 0x01000000) if WINDOW
 BATCH = (".cmd", ".bat")
 BATCH_LIMIT = 7500  # cmd.exe stops at 8191 characters, and the file adds its own paths to the line
 STOP_SECONDS = 60
+PS = "/bin/ps"  # with its place: a hook may have a PATH without the programs of the system
 SLACK = 2.0  # seconds between two ways to ask when something was: `ps` tells no parts of one
 
 
@@ -118,7 +119,7 @@ def _start(cmd: Sequence[str] | str, cwd: Path, env: Mapping[str, str], flags: i
         program = find(name, cwd, env)
         if program is None:
             raise StartError(127, f"program not found: {name}")
-        args = _batch_line(program, cmd[1:]) if program.lower().endswith(BATCH) else [program, *cmd[1:]]
+        args = _batch_line(program, cmd[1:]) if WINDOWS and program.lower().endswith(BATCH) else [program, *cmd[1:]]
     if WINDOWS and isinstance(args, str) and str(cwd.absolute()).startswith("\\\\"):  # cmd.exe would go to C:\Windows and work there
         raise StartError(126, f"cmd.exe cannot run {name} in {cwd}: give the network folder a drive letter")
     try:
@@ -317,7 +318,7 @@ else:
             except OSError:
                 return 0.0
             return time.clock_gettime(time.CLOCK_BOOTTIME) - int(fields[19]) / os.sysconf("SC_CLK_TCK")
-        told = subprocess.run(["ps", "-o", "etime=", "-p", str(pid)], capture_output=True, text=True, check=False).stdout
+        told = subprocess.run([PS, "-o", "etime=", "-p", str(pid)], capture_output=True, text=True, check=False).stdout
         parts = zip(reversed(re.findall(r"\d+", told)), (1, 60, 3600, 86_400), strict=False)  # [[days-]hours:]minutes:seconds
         return float(sum(int(number) * seconds for number, seconds in parts))
 
@@ -353,7 +354,7 @@ else:
                     with suppress(OSError):  # it has just ended
                         rows.append(f"{folder.name} {(folder / 'stat').read_text(errors='replace').rpartition(')')[2]}")
         else:
-            listing = subprocess.run(["ps", "-A", "-o", "pid=,stat=,ppid=,pgid="], capture_output=True, text=True, check=True)
+            listing = subprocess.run([PS, "-A", "-o", "pid=,stat=,ppid=,pgid="], capture_output=True, text=True, check=True)
             rows = listing.stdout.splitlines()
         fields = [row.split()[:4] for row in rows]
         return {int(pid): (int(parent), int(group)) for pid, state, parent, group in fields if state[0] not in "ZX"}

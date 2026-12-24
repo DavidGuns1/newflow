@@ -5,7 +5,7 @@ import json
 import re
 from collections import Counter
 from collections.abc import Iterator
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
 
 from newflow import __version__, config, gitx, paths, textio, tools
@@ -52,8 +52,8 @@ def snapshot(root: Path, commit: str = "") -> Snapshot:
 def weakened(old: Snapshot, new: Snapshot) -> list[str]:
     """What is less strict in `new`, one line each. NewflowError when a text cannot be read.
 
-    Free are one more suite or analyser, a higher limit, an entry less in the baseline, the first rules of a project, and `ci_file`:
-    every renewal of the kit writes it.
+    Free are one more suite or analyser, one more command before a suite, a higher limit, an entry less in the baseline, the first rules
+    of a project, and `ci_file`: every renewal of the kit writes it.
     """
     if old.settings is None:
         return []
@@ -75,14 +75,22 @@ def _weaker(old: Snapshot, new: Snapshot, was: config.Config, now: config.Config
         if after < before:
             yield f"limits.{limit}: {before} -> {after}"
     for level in LEVELS:
-        for row in Counter(getattr(was, level)) - Counter(getattr(now, level)):
-            yield f"[[{level}]] removed or changed: {_words(row)}"
+        before, after = Counter(getattr(was, level)), Counter(getattr(now, level))
+        for row in before - after:
+            if not any(_prepared(row, other) for other in after - before):
+                yield f"[[{level}]] removed or changed: {_words(row)}"
     for command in Counter(was.ci_setup) - Counter(now.ci_setup):
         yield f"[ci] setup removed or changed: {command}"
     for entry in _forgiven(new.baseline) - _forgiven(old.baseline):
         yield f"{gitx.BASELINE} forgives more: {' '.join(entry)[:200]}"
     if old.ci is not None and _lines(new.ci) not in (_lines(old.ci), ci_file(now.main)):
         yield f"{CI} was changed"
+
+
+def _prepared(old: Suite | Analyser, new: Suite | Analyser) -> bool:
+    """The same tests with more commands before them, such as a build."""
+    return (isinstance(old, Suite) and isinstance(new, Suite) and replace(new, before=old.before) == old
+            and not Counter(old.before) - Counter(new.before))
 
 
 def _forgiven(text: str | None) -> Counter[tuple[str, ...]]:

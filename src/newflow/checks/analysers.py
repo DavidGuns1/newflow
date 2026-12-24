@@ -33,6 +33,9 @@ RULES = {  # ending of a file -> folder of semgrep rules
     ".tf": "terraform", ".sol": "solidity", ".clj": "clojure", ".ml": "ocaml", ".cls": "apex", ".yml": "yaml", ".yaml": "yaml",
     ".json": "json", "dockerfile": "dockerfile",
 }
+NOT_USED = {  # semgrep rules
+    "json.npm.security.package-dependencies-check",  # forbids `^1.2.3`: so `npm install` writes it, and its lock file names the version
+}
 TSC_ERROR = re.compile(r"^(?:(?P<path>\S.*?)\((?P<line>\d+),\d+\): )?error (?P<rule>TS\d+): (?P<message>.*)$", re.MULTILINE)
 UNREADABLE = "unreadable"  # the rule of a finding about a file in which nothing was checked
 FIRST_USE = "The first use needs the internet. Otherwise look at the settings of this tool in the project: they can leave out a file."
@@ -310,7 +313,7 @@ def _some(names: Iterable[str]) -> str:
 
 def _semgrep(job: Job) -> Iterable[Finding]:
     endings = {posixpath.splitext(path)[1] or posixpath.basename(path) for path in map(str.lower, job.files)}
-    rules = tools.semgrep_rules({RULES[ending] for ending in endings if ending in RULES})
+    rules = [tools.in_one_file(folder) for folder in tools.semgrep_rules({RULES[ending] for ending in endings if ending in RULES})]
     if not rules:
         job.notes.append("semgrep has no rules for the languages of this project")
         return
@@ -324,7 +327,8 @@ def _semgrep(job: Job) -> Iterable[Finding]:
         job.notes.append(f"semgrep did not understand all of {error['path'].replace(os.sep, '/')}")
     for row in answer["results"]:
         rule = row["check_id"].rpartition(f".{rules[0].parent.name}.")[2]  # before it stands where the rules lie on this computer
-        yield Finding("semgrep", rule, row["path"], row["start"]["line"], "", row["extra"]["message"])
+        if rule not in NOT_USED:
+            yield Finding("semgrep", rule, row["path"], row["start"]["line"], "", row["extra"]["message"])
 
 
 def _tsc(job: Job) -> Iterable[Finding]:

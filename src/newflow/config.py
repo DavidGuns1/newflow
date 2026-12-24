@@ -13,11 +13,13 @@ CHOICES = {
     "updates": ("ask", "off"),
 }
 FILE = ".newflow/config.toml"
+LISTS = ("static", "unit", "integration", "contract", "e2e")
 VERSION = ".newflow/version"  # of the kit that wrote its files in the project last
 HEAD = """\
 # Settings of NEWFLOW for this project.
 # Limits, and the checks and test commands already listed here, change only through `newflow approve` of the owner.
-# Adding another [[static]], [[unit]], [[integration]], [[contract]] or [[e2e]] is free.
+# Adding another [[static]], [[unit]], [[integration]], [[contract]] or [[e2e]] is free, and so is a command that has to run before the
+# tests, for example a build: before = ["npm run build"].
 
 """
 
@@ -97,6 +99,15 @@ def parse(text: str) -> Config:
         raise NewflowError(f"{FILE}: ci_setup: unknown key", "write it as [ci] with setup = [...]")
     config: Config = _convert(Config, {**data, "ci_setup": list(ci.setup)}, FILE)
     return config
+
+
+def extended(text: str, more: Config) -> str:
+    """The file with the rows of `more` at its end. TOML lets a list go on there, and what people have written stays as it is."""
+    rows = {name: [_changed(row) for row in getattr(more, name)] for name in LISTS}
+    data: dict[str, object] = {name: found for name, found in rows.items() if found}
+    if more.ci_setup and "ci" not in _toml(text, FILE):
+        data["ci"] = {"setup": more.ci_setup}
+    return f"{text.rstrip()}\n\n{textio.dump_toml(data)}".lstrip() if data else text
 
 
 def dumps(config: Config) -> str:

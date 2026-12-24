@@ -49,7 +49,7 @@ def prove(project: Path) -> Prove:
         found = changes.collect(project, base, tree, config)
         if level:
             step = proof.alone(project, base, tree, change, [change for change in found if change.kind == "code"], getattr(config, level),
-                               Baseline({}, failing), proof=named, timeout=timeout)
+                               Baseline({}, failing), level=level, proof=named, timeout=timeout)
         else:
             step = proof.step(project, base, tree, change, found, config, Baseline({}, failing), proof=named, timeout=timeout)
         assert gitx.work_tree(project) == tree
@@ -241,7 +241,7 @@ def test_a_style_file_needs_a_test_that_notices_it(prove: Prove) -> None:
 def test_a_style_file_that_no_test_notices(prove: Prove) -> None:
     named = {"web/style.css": "e2e/test_page.py::test_blue"}
     step = prove("feature", {**GREEN, "e2e/test_page.py": NOTICES.format(name="blue", text="blue")}, named=named)
-    assert len(step.failures) == 1 and "web/style.css" in step.failures[0] and "--proof web/style.css=" in step.failures[0]
+    assert len(step.failures) == 1 and "web/style.css: no test fails" in step.failures[0] and "--proof web/style.css=" in step.failures[0]
 
 
 def test_the_style_file_has_to_be_noticed_beside_new_code(prove: Prove) -> None:
@@ -267,6 +267,14 @@ def test_code_without_line_data_is_noticed_by_a_test_of_its_level(prove: Prove, 
                  named={"web/page.js": "e2e/test_page.py::test_page"})
     assert step.ok == ok, step.failures
     assert step.facts["files"] == ({"web/page.js": "e2e/test_page.py::test_page"} if ok else {})
+    assert [f"no {level} test fails when this file alone is as before" in said for said in step.failures] == [True] * (not ok)
+
+
+def test_a_suite_of_another_language_waits_for_its_first_test(prove: Prove) -> None:
+    """A project of two languages has a suite for both, in the same folder. Vitest is not even installed here."""
+    config = Config(unit=(Suite("vitest", paths=("tests",)), UNIT))
+    step = prove("fix", {"src/shop.py": FIXED, "tests/test_shop.py": TESTS + NEW_TEST}, config=config)
+    assert (step.ok, step.notes, step.facts["tests"]) == (True, [], ["tests/test_shop.py::test_none"])
 
 
 # --- the rest

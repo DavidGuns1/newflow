@@ -116,6 +116,7 @@ def _wait(root: Path, end: float, asked: bool) -> tuple[int, str]:
 def _begin(root: Path, flow: Flow, wishes: Wishes) -> str:
     """Start the checks, or join those that are there already. A text comes back when nothing is left to do."""
     finish.recover(root)
+    _grow(root)
     until = time.time()  # before the look at the folder: a later edit must not count as checked
     tree, base, head = gitx.work_tree(root), gitx.base(root) or "", gitx.head(root) or ""
     key = gitx.code_key(root, tree)
@@ -170,6 +171,33 @@ def _begin(root: Path, flow: Flow, wishes: Wishes) -> str:
         seed=secrets.randbelow(1 << 31)))
     run.start(step="" if needed else "commit")
     return ""
+
+
+def _grow(root: Path) -> None:
+    """The kit may have come into an empty project, or a second language into this one. Nobody would name its analysers and its tests, and
+    `static` would pass without them. A new row needs no approval, and it is committed together with the code."""
+    from newflow.install import detect  # late: `pause` needs this module too, and none of that
+
+    known, commit = config.load(root), gitx.before_installation(root)
+    if known is None or commit is None:
+        return
+    more, file = detect.later(root, known, commit), root / config.FILE
+    text = textio.read_text(file) or ""
+    longer = config.extended(text, more)
+    if longer == text:
+        return
+    rows = [f"[[{level}]] {' '.join([row.tool] if isinstance(row, config.Analyser) else [row.runner, *row.paths])}"
+            + f" in {row.cwd}" * (row.cwd != ".") for level in config.LISTS for row in getattr(more, level)]
+    try:
+        setup = config.parse(longer).ci_setup
+    except NewflowError:  # `unit = []` and the like cannot go on at the end of the file
+        textio.say(f"Missing in {config.FILE}, for what came into the project after the kit, add it by hand: {'; '.join(rows)}")
+        return
+    textio.write_text(file, longer.replace("\r\n", "\n").replace("\n", "\r\n") if "\r\n" in text else longer)
+    news = [*rows, *["[ci] setup"] * (setup != known.ci_setup)]
+    textio.say(f"New in {config.FILE}, for what came into the project after the kit: {'; '.join(news)}")
+    if missing := [line for line in more.ci_setup if line not in setup]:
+        textio.say(f"GitHub has to install it as well, so add this to `[ci] setup` there: {'; '.join(missing)}")
 
 
 def _answers(root: Path, last: Run, key: str, base: str, lesson: Draft | None, wishes: Wishes, until: float) -> bool:

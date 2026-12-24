@@ -130,9 +130,7 @@ class _Checks:
     # --- tests
 
     def _suites(self, level: str) -> list[Suite]:
-        """Without those whose tests are still to be written: the installer names a folder for every level."""
-        return [suite for suite in getattr(self.config, level)
-                if not suite.paths or any((self.root / suite.cwd / path).exists() for path in suite.paths)]
+        return [suite for suite in getattr(self.config, level) if runners.has_tests(suite, self.root)]
 
     def _tests(self, level: str, coverage: bool) -> _Tests:
         """A failure from before the installation holds nobody."""
@@ -195,7 +193,7 @@ class _Checks:
         elif unknown:
             request = self.request
             told = proof.alone(self.root, request.base, request.tree, request.change, unknown, self._suites(level), self.baseline,
-                               proof=request.proof, timeout=self.left())
+                               level=level, proof=request.proof, timeout=self.left())
             step.failures += told.failures
             step.notes += told.notes
             step.facts["files"] = told.facts["files"]

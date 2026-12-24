@@ -21,7 +21,7 @@ LIBRARY = ("ponytail", "ecc")
 HOOKS = ("post-commit", "post-checkout", "post-merge", "post-rewrite")
 MAP = "graphify-out/graph.json"
 DRAW = ("extract", ".", "--code-only")
-LONGEST = 3600  # seconds; Windows gives the number of an ended process to another one
+LONGEST = 3600  # seconds that Graphify may draw
 SYSTEM = "/usr/bin:/bin"
 # What of Graphify came from us says so itself: the state of the kit lies under the path of the project, and a folder gets a new name
 OUR_HOOK = b"# NEWFLOW has put this hook here, `newflow uninstall` takes it out\n"
@@ -100,15 +100,16 @@ def map_log(root: Path) -> Path:
     return paths.project_state(root) / "graphify.log"
 
 
-def last_drawing(root: Path) -> tuple[bool, str] | None:
-    """Whether Graphify still draws the code map, and the end of what it said. None: it was never started for this folder."""
+def last_drawing(root: Path) -> tuple[int, str] | None:
+    """The process of Graphify that still draws the code map, else 0, and the end of what it said. None: nobody has started one here."""
     log = map_log(root)
-    pid = log.with_suffix(".pid")
-    if not pid.exists():
+    file = log.with_suffix(".pid")
+    if not file.exists():
         return None
-    busy = time.time() - pid.stat().st_mtime < LONGEST and proc.alive(int(pid.read_text(encoding="utf-8")))
+    pid, began = int(file.read_text(encoding="utf-8")), file.stat().st_mtime
+    busy = time.time() - began < LONGEST and proc.alive(pid, began)
     said = mask.end(log.read_bytes().decode(errors="replace"), 4000) if log.exists() else ""
-    return busy, " / ".join([line.strip() for line in said.splitlines() if line.strip()][-3:])[-400:] or "it said nothing"
+    return pid * busy, " / ".join([line.strip() for line in said.splitlines() if line.strip()][-3:])[-400:] or "it said nothing"
 
 
 def _hooks(root: Path, program: Path) -> list[str]:
@@ -162,6 +163,8 @@ def forget(root: Path) -> list[str]:
     folder = (root / MAP).parent
     mark = folder / ".gitignore"
     if not paths.is_link(folder) and mark.is_file() and mark.read_bytes() == OUR_FOLDER.encode():
+        if busy := (last_drawing(root) or (0, ""))[0]:
+            proc.kill_tree(busy)  # it would put the folder there again
         shutil.rmtree(folder, ignore_errors=True)
         if folder.exists():
             lines.append(f"Папка {folder.name} осталась, её держит другая программа. Её можно удалить.")

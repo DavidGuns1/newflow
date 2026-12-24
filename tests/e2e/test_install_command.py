@@ -10,9 +10,9 @@ import pytest
 from newflow.commands import install
 
 
-def newflow(root, *args, **env):
-    done = subprocess.run([sys.executable, "-P", "-m", "newflow", *args], cwd=root, capture_output=True, env={**os.environ, **env},
-                          check=False)
+def newflow(root, *args, **more):
+    env = {name: value for name, value in {**os.environ, **more}.items() if value is not None}
+    done = subprocess.run([sys.executable, "-P", "-m", "newflow", *args], cwd=root, capture_output=True, env=env, check=False)
     return done.returncode, done.stdout.decode(), done.stderr.decode()
 
 
@@ -20,7 +20,7 @@ def test_a_dry_run_in_a_console_with_an_old_code_page(project):
     """The console of Windows, or LC_ALL=C: names in the report must not break it."""
     (project / "отчёт 1.txt").write_text("x", encoding="utf-8")
     before = {path: path.read_bytes() for path in project.rglob("*") if path.is_file()}
-    code, out, err = newflow(project / "src", "install", "--dry-run", PYTHONIOENCODING="cp866", PYTHONUTF8="0", LC_ALL="C")
+    code, out, err = newflow(project / "src", "install", "--dry-run", PYTHONIOENCODING="cp866", PYTHONUTF8=None, LC_ALL="C")
     assert (code, err) == (0, "")
     assert "отчёт 1.txt" in out and "AGENTS.md" in out
     assert {path: path.read_bytes() for path in project.rglob("*") if path.is_file()} == before

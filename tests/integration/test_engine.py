@@ -79,8 +79,9 @@ class Shop:
             self.proofs.append(SimpleNamespace(args=args, **options))
             return self.proven
 
-        def alone(root, base, tree, change, files, suites, baseline, *, proof, timeout):
-            self.alone.append(SimpleNamespace(files=[file.path for file in files], suites=suites, proof=proof, timeout=timeout))
+        def alone(root, base, tree, change, files, suites, baseline, *, level, proof, timeout):
+            files = [file.path for file in files]
+            self.alone.append(SimpleNamespace(files=files, suites=suites, level=level, proof=proof, timeout=timeout))
             return self.noticed
 
         def breaks(root, tree, changes, suites, limits, *, seed, seconds):
@@ -229,6 +230,14 @@ def test_a_folder_for_tests_that_are_still_to_be_written(shop):
     assert "No e2e test passed" in last(shop.check({PATH: NEW}))[1]
 
 
+def test_a_suite_of_another_language_waits_for_its_first_test(shop):
+    """A project of two languages has a suite for both, in the same folder."""
+    shop.commit({config.FILE: config.dumps(replace(KIT, unit=(*KIT.unit, Suite("vitest", paths=("tests/unit",)))))})
+    assert shop.check({PATH: NEW, "tests/unit/data.json": "{}"}).ok
+    shop.check({"tests/unit/cart/a.test.mts": ""})
+    assert [run.suite.runner for run in shop.asked if run.level == "unit"] == ["pytest", "pytest", "vitest"]
+
+
 def test_a_level_without_a_suite_says_how_to_add_one(shop):
     shop.commit({config.FILE: config.dumps(replace(KIT, integration=()))})
     name, said = last(shop.check({PATH: NEW}))
@@ -315,7 +324,7 @@ def test_one_changed_line_of_every_changed_file_is_enough_there(shop, level):
 
 @pytest.mark.parametrize("runner", ["vitest", "jest"])
 def test_the_failure_says_that_a_runner_does_not_see_other_programs(shop, runner):
-    shop.commit({config.FILE: config.dumps(replace(KIT, e2e=(Suite(runner, paths=("tests/e2e",)),)))})
+    shop.commit({config.FILE: config.dumps(replace(KIT, e2e=(Suite(runner, paths=("tests/e2e",)),))), "tests/e2e/a.test.ts": ""})
     shop.answers["e2e"] = ran("e2e", executed=())
     name, said = last(shop.check({PATH: NEW}))
     assert name == "e2e" and runner in said and "server" in said and f"--proof {PATH}=<test>" in said and "`node`" in said
@@ -324,7 +333,7 @@ def test_the_failure_says_that_a_runner_does_not_see_other_programs(shop, runner
 @pytest.mark.parametrize(("fields", "runner"), [({}, "playwright"), ({"proof": {"src\\app.py": "tests/e2e/test_a.py::test_a"}}, "pytest")])
 def test_a_line_that_seems_idle_is_no_verdict(shop, fields, runner):
     """A browser may have run it, or a program that nobody measures: then the test that was named has to notice the file."""
-    shop.commit({config.FILE: config.dumps(replace(KIT, e2e=(Suite(runner, paths=("tests/e2e",)),)))})
+    shop.commit({config.FILE: config.dumps(replace(KIT, e2e=(Suite(runner, paths=("tests/e2e",)),))), "tests/e2e/a.spec.ts": ""})
     shop.answers["e2e"] = ran("e2e", executed=())
     report = shop.check({PATH: NEW}, **fields)
     assert report.ok, last(report)
@@ -338,7 +347,7 @@ def test_a_file_without_data_about_its_lines_has_to_be_noticed(shop, answer):
     shop.answers["unit"] = answer
     report = shop.check({PATH: NEW})
     assert report.ok, last(report)
-    assert [(asked.files, asked.suites[0].paths) for asked in shop.alone] == [([PATH], ("tests/unit",))]
+    assert [(asked.files, asked.level, asked.suites[0].paths) for asked in shop.alone] == [([PATH], "unit", ("tests/unit",))]
     shop.noticed.failures.append("no test fails when this file alone is as before")
     assert last(shop.check({PATH: NEW})) == ("unit", "no test fails when this file alone is as before")
 

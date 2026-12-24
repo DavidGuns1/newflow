@@ -8,7 +8,7 @@ from typing import Any, Self
 from newflow.errors import NewflowError
 
 ORDER = ("static", "unit", "integration", "contract", "proof", "e2e", "mutation")  # from the fast to the slow
-LINES, WIDTH = 40, 240  # of the text for the AI
+LINES, WIDTH, WIDEST = 40, 240, 1000  # of the text for the AI
 TO_DO = {
     "static": "Repair these places. Do not silence the analyser, the report names that too:",
     **dict.fromkeys(("unit", "integration", "e2e"), "Repair the code, or write the test that is missing. Change an older test only when "
@@ -151,17 +151,18 @@ def _listed(title: str, names: Sequence[str], most: int) -> list[str]:
 
 
 def _failures(failures: list[str], room: int) -> list[str]:
-    """All of them, one line each when they are many, otherwise as many lines as there are."""
+    """All of them, one line each when they are many, otherwise as many lines as there are. The fewer there are, the longer the first line
+    of each may be: the kit says what happened first, and the way out of it at the end."""
     if len(failures) > room:
         return _listed("", [failure.partition("\n")[0] for failure in failures], room - 1)[1:]
-    rows = list[str]()
+    rows, width = list[str](), min(WIDEST, WIDTH * room // len(failures))
     for failure in failures:
         first, *others = shorten(failure, room // len(failures)).splitlines() or [""]
-        rows += [f"  {_line(first)}", *(f"    {_line(row.strip())}" for row in others)]
+        rows += [f"  {_line(first, width)}", *(f"    {_line(row.strip())}" for row in others)]
     return rows
 
 
-def _line(text: str) -> str:
+def _line(text: str, width: int = WIDTH) -> str:
     """A name out of the repository is not to begin a line of its own or to steer the terminal."""
     text = "".join(char if char.isprintable() else " " if char.isspace() else "?" for char in text)
-    return text if len(text) <= WIDTH else f"{text[:WIDTH]}..."
+    return text if len(text) <= width else f"{text[:width]}..."

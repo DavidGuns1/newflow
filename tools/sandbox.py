@@ -27,7 +27,11 @@ GITCONFIG = """[user]
 \tdefaultBranch = main
 [core]
 \tautocrlf = false
-"""
+[maintenance]
+\tauto = false
+[gc]
+\tauto = 0
+"""  # the last two: git would work on in the background, in a folder that a test copies or deletes at that moment
 
 
 def caches() -> dict[str, str]:
@@ -82,7 +86,8 @@ def main() -> int:
     if not command:
         parser.error("no command given")
     home = args.home.resolve() if args.home else Path(tempfile.mkdtemp(prefix="newflow-home-"))
-    if home == Path.home() or home in Path.home().parents:
+    real = Path.home().resolve()  # a home may have two names: /var is a link on macOS, Windows has short names
+    if home == real or home in real.parents:
         parser.error(f"{home} is the real home folder")
     home.mkdir(parents=True, exist_ok=True)
     env = environment(home)

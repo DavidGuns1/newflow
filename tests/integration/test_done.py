@@ -1,6 +1,7 @@
 """`newflow done`: what it refuses, what it asks the checks for, whose result it shows. No process is started here."""
 
 import argparse
+import json
 import os
 import subprocess
 import threading
@@ -22,6 +23,7 @@ from newflow.checks.report import Report, Request
 from newflow.commands import run_checks
 from newflow.errors import NewflowError
 from newflow.flow import Flow
+from newflow.install import detect
 from newflow.turn import done, draft, finish, runs
 from newflow.turn.done import Wishes
 from newflow.turn.runs import Run, Status
@@ -264,6 +266,78 @@ def test_a_file_that_github_never_takes(work, started, monkeypatch):
     assert "старый" not in reason and "small" not in reason
 
 
+# --- what came into the project after the kit ------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def empty(project: Path) -> Path:
+    """The kit came before the first line of code."""
+    git(project, "rm", "-rqf", "src")
+    git(project, "commit", "-qm", "empty")
+    write(project, gitx.BASELINE, json.dumps({"version": 1, "commit": gitx.head(project), "findings": [], "tests": [], "broken": []}))
+    write(project, config.FILE, config.dumps(detect.config(project)))
+    write(project, ".gitignore", ".newflow/local/\n")
+    git(project, "add", ".")
+    git(project, "commit", "-qm", "kit")
+    row(project, "recall", query="q", ids=[])
+    return project
+
+
+def test_a_language_that_comes_later_gets_its_analysers_and_its_tests(empty, started, capsys):
+    """Otherwise `static` would pass without them, and nobody would notice."""
+    settings = textio.read_text(empty / config.FILE) or ""
+    write(empty, "src/app.py", "x = 1\n")
+    write(empty, "uv.lock", "")
+    write(empty, "pyproject.toml", "")
+    assert done.done(empty, TYPO)[0] == 3
+    text = textio.read_text(empty / config.FILE) or ""
+    found = config.parse(text)
+    assert text.startswith(settings) and started[0].tree == gitx.work_tree(empty)
+    assert [analyser.tool for analyser in found.static] == ["semgrep", "gitleaks", "ruff", "mypy"]
+    assert [suite.paths for level in detect.LEVELS for suite in getattr(found, level)] == [(f"tests/{level}",) for level in detect.LEVELS]
+    assert found.ci_setup == ("uv sync --locked",)
+    said = capsys.readouterr().err
+    assert f"New in {config.FILE}" in said and "[[static]] mypy; [[unit]] pytest tests/unit; " in said and "GitHub" not in said
+    assert done.done(empty, TYPO)[0] == 3
+    assert textio.read_text(empty / config.FILE) == text and "New in" not in capsys.readouterr().err
+
+
+def test_packages_that_get_a_lock_file_later(empty, started, capsys):
+    """GitHub has to install them, and the first `newflow done` may come earlier. What the owner has taken out stays out."""
+    write(empty, "src/app.py", "x = 1\n")
+    write(empty, "pyproject.toml", "")
+    done.done(empty, TYPO)
+    before = textio.read_text(empty / config.FILE) or ""
+    assert "[ci]" not in before and "[ci]" not in capsys.readouterr().err
+    write(empty, "uv.lock", "")
+    done.done(empty, TYPO)
+    after = textio.read_text(empty / config.FILE) or ""
+    assert after == f'{before}\n[ci]\nsetup = ["uv sync --locked"]\n' and "after the kit: [ci] setup\n" in capsys.readouterr().err
+    for settings in (after, before):
+        write(empty, config.FILE, settings)
+        git(empty, "commit", "-qm", "settings", "--", config.FILE)
+    done.done(empty, TYPO)
+    assert textio.read_text(empty / config.FILE) == before
+
+
+@pytest.mark.parametrize("before", ["", "unit = []\n"])
+def test_settings_that_people_have_written(empty, started, capsys, before):
+    """Their line ends stay, `[ci]` stands only once, and a list in short form cannot go on at the end of the file."""
+    settings = f'{before}main = "main"\n[ci]\nsetup = ["make"]\n'.replace("\n", "\r\n")
+    (empty / config.FILE).write_bytes(settings.encode())
+    write(empty, "web/package.json", '{"devDependencies": {"jest": "30"}}')
+    write(empty, "web/package-lock.json", "{}")
+    done.done(empty, TYPO)
+    text, said = textio.read_text(empty / config.FILE) or "", capsys.readouterr().err
+    assert ("[[unit]] jest tests/unit in web" in said, f"Missing in {config.FILE}" in said) == (True, bool(before))
+    if before:
+        assert text == settings
+    else:
+        assert text.startswith(settings) and "\n" not in text.replace("\r\n", "")
+        assert config.parse(text).unit == (config.Suite("jest", paths=("tests/unit",), cwd="web"),)
+        assert "add this to `[ci] setup` there: cd web && npm ci" in said
+
+
 # --- memory ---------------------------------------------------------------------------------------------------------------
 
 
@@ -423,6 +497,14 @@ def test_a_run_without_a_sign_of_life(work, going, started, sign):
     assert textio.read_text(going.folder / "status.json") == stored
     assert done.done(work, NOTHING)[0] == 3  # the same run once more
     assert (len(started), runs.latest(work), proc.alive(stranger)) == (1, going, True)
+
+
+@pytest.mark.parametrize("hours", [-1, 1])
+def test_a_run_that_was_killed_before_its_process_began(work, going, hours):
+    """There is nobody to ask about, only the last sign of life. It lies ahead when the clock was set back since."""
+    textio.write_json(going.folder / "status.json", vars(Status(step="start", at=time.time() + hours * 3600)))
+    code, text = done.wait(work)
+    assert (code, "interrupted" in text) == (1, True)
 
 
 def test_a_process_that_gets_no_time_is_not_dead(work, going, started, monkeypatch):

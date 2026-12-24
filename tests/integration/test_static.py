@@ -15,7 +15,7 @@ import pytest
 from newflow import paths, proc, textio, tools
 from newflow.checks import baseline, static
 from newflow.checks import gitleaks as looking
-from newflow.checks.analysers import Finding
+from newflow.checks.analysers import NOT_USED, Finding
 from newflow.config import Analyser, Config
 from newflow.errors import NewflowError
 
@@ -68,6 +68,7 @@ def programs(monkeypatch):
     monkeypatch.setattr(tools, "python_tool", lambda name: [name])
     monkeypatch.setattr(tools, "gitleaks", lambda: Path("gitleaks"))
     monkeypatch.setattr(tools, "semgrep_rules", lambda languages: [Path("/library/semgrep", RULES, name) for name in sorted(languages)])
+    monkeypatch.setattr(tools, "in_one_file", lambda folder: folder.with_name(f"{folder.name}.json"))
     answers["calls"] = calls
     return answers
 
@@ -650,9 +651,10 @@ def semgrep(results=(), errors=(), scanned=("src/app.py",)):
 
 
 def test_semgrep_rules_have_the_same_name_on_every_computer(project, programs):
-    programs["semgrep"] = semgrep([{"check_id": f"C.Users.anna..newflow.library.semgrep.{RULES}.python.lang.security.audit.shell-true",
+    programs["semgrep"] = semgrep([{"check_id": f"C.Users.anna..newflow.library.semgrep.{RULES}.{rule}",
                                     "path": "src\\app.py" if os.name == "nt" else "src/app.py", "start": {"line": 2, "col": 5},
-                                    "extra": {"message": "Dangerous.", "severity": "ERROR"}}])
+                                    "extra": {"message": "Dangerous.", "severity": "ERROR"}}
+                                   for rule in ("python.lang.security.audit.shell-true", *NOT_USED)])
     assert static.findings(project, [Analyser("semgrep")]) == [
         Finding("semgrep", "python.lang.security.audit.shell-true", "src/app.py", 2, "return a + b", "Dangerous.")]
 
@@ -672,7 +674,8 @@ def test_semgrep_takes_only_rules_of_the_languages_that_are_there(project, progr
     write(project, "notes.md", "")
     static.findings(project, [Analyser("semgrep")])
     command = programs["calls"][-1]
-    assert [Path(command[at + 1]).name for at, word in enumerate(command) if word == "--config"] == ["dockerfile", "python", "typescript"]
+    assert [Path(command[at + 1]).name for at, word in enumerate(command) if word == "--config"] == [
+        "dockerfile.json", "python.json", "typescript.json"]
 
 
 def test_semgrep_without_a_language_it_knows(project, programs, monkeypatch):

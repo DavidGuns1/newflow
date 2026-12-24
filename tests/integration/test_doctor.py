@@ -236,7 +236,8 @@ def test_one_thing_is_wrong_and_only_that_is_said(healthy, monkeypatch, name, st
 
 
 @pytest.mark.parametrize(("break_it", "fix"), [
-    (graphify(None), "newflow install"), (forget("graphify-out/graph.json"), "newflow install"), (graphify("0.9.92"), "OWNER: ")])
+    (graphify(None), "newflow install"), (graphify("0.9.92"), "OWNER: "),
+    (forget("graphify-out/graph.json"), "it comes a minute after a commit of code; if not, newflow install")])
 def test_the_ai_is_not_sent_to_graphify_itself(healthy, monkeypatch, break_it, fix):
     """Started by hand it writes into the home folder, and a newer version for all projects is a decision of the owner."""
     break_it(healthy, monkeypatch)
@@ -250,10 +251,10 @@ def test_a_code_map_that_does_not_come(healthy, monkeypatch, busy, text, fix):
     (healthy / "graphify-out" / "graph.json").unlink()
     machine.map_log(healthy).write_bytes(b"Traceback\nreading \xff\n\nMemoryError: no room\n")
     write(machine.map_log(healthy).with_suffix(".pid"), "1")
-    monkeypatch.setattr(proc, "alive", lambda pid: busy)
+    monkeypatch.setattr(proc, "alive", lambda pid, seen: busy)
     check = named(healthy, "code map")
     assert (check.state, text in check.text, fix in check.fix) == ("warn", True, True)
-    os.utime(machine.map_log(healthy).with_suffix(".pid"), (1, 1))  # by now the number belongs to another program
+    os.utime(machine.map_log(healthy).with_suffix(".pid"), (1, 1))  # nobody draws that long
     assert "Graphify has ended" in named(healthy, "code map").text
 
 
@@ -323,13 +324,15 @@ def test_paths_under_which_there_is_no_test(healthy, suite):
     assert named(healthy, "unit").state == "warn"
 
 
-@pytest.mark.parametrize(("name", "counts"), [
-    ("cart_test.py", True), ("cart.test.ts", True), ("cart.spec.jsx", True), ("test-cart.mjs", True), ("conftest.py", False),
-    ("__init__.py", False), ("latest.py", False), ("README.md", False)])
-def test_what_counts_as_a_test(healthy, name, counts):
-    install(healthy, replace(SETTINGS, unit=(Suite("vitest", cwd="web", paths=("tests",)),)))
+@pytest.mark.parametrize(("runner", "name", "counts"), [
+    ("pytest", "cart_test.py", True), ("pytest", "conftest.py", False), ("pytest", "__init__.py", False), ("pytest", "latest.py", False),
+    ("vitest", "cart.test.ts", True), ("vitest", "cart.spec.jsx", True), ("vitest", "test-cart.mjs", True), ("vitest", "README.md", False),
+    ("vitest", "cart_test.py", False), ("pytest", "cart.test.ts", False), ("command", "README.md", True)])
+def test_what_counts_as_a_test(healthy, runner, name, counts):
+    """What another language calls a test is none: a project may have two, with one folder for the tests of both."""
+    install(healthy, replace(SETTINGS, unit=(Suite(runner, paths=("web/tests",), command="go test"),)))
     for package in ("vitest", "@vitest/coverage-v8"):
-        write(healthy / "web" / "node_modules" / package / "package.json", "{}")
+        write(healthy / "node_modules" / package / "package.json", "{}")
     write(healthy / "web" / "tests" / "deep" / name)
     assert (named(healthy, "unit").state == "ok") == counts
 

@@ -101,6 +101,12 @@ def base(root: Path) -> str | None:
     return fork
 
 
+def before_installation(root: Path) -> str | None:
+    """The last commit before the kit came, "" when there was none. None: nobody knows it."""
+    commit = _commit_before_installation(root, _main_refs(root))
+    return commit if not commit or _object(root, f"{commit}^{{tree}}") else None  # a shallow clone may not have it
+
+
 def work_tree(root: Path) -> str:
     """Id of the working folder as a tree: with untracked files, without ignored ones. Neither the index nor a file is touched."""
     # `>nul` in Git Bash creates a file with this name; git on Windows can neither read it nor go on without it
@@ -396,7 +402,7 @@ def _commit_before_installation(root: Path, main: Sequence[str]) -> str | None:
     except (ValueError, KeyError, TypeError) as error:
         raise NewflowError(f"cannot use {BASELINE}: {error!r}",
                            "Restore an earlier version. Once committed, the file counts as it is on the main branch.") from error
-    return commit if isinstance(commit, str) and re.fullmatch("[0-9a-f]{40,64}", commit) else None
+    return commit if isinstance(commit, str) and re.fullmatch("|[0-9a-f]{40,64}", commit) else None
 
 
 def _is_ancestor(root: Path, old: str, new: str) -> bool:

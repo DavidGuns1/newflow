@@ -60,6 +60,16 @@ def test_free(new):
     assert weakened(rules(), new) == []
 
 
+def test_a_command_before_the_tests_may_come_but_not_go():
+    """A build, for example. `newflow done` would be stuck without it, and nobody gets around a test this way."""
+    suite = replace(RULES.unit[0], before=("npm ci",))
+    now, more = (rules(replace(RULES, unit=(row,))) for row in (suite, replace(suite, before=("npm run build", "npm ci"))))
+    assert weakened(rules(), now) == weakened(now, more) == []
+    assert ["[[unit]] removed or changed" in line for line in weakened(more, now)] == [True]
+    other = rules(replace(RULES, unit=(replace(suite, before=("npm run build", "npm ci"), paths=("tests/unit/fast",)),)))
+    assert ["[[unit]] removed or changed" in line for line in weakened(now, other)] == [True]
+
+
 def test_the_ci_file_of_this_version_is_free():
     """Every renewal of the kit writes one."""
     theirs = policy.ci_file("main")
