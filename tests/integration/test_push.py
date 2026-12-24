@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from newflow import config, gitx, proc, textio, tools
+from newflow import config, gitx, paths, proc, textio, tools
 from newflow.checks import gitleaks
 from newflow.config import Config
 from newflow.errors import NewflowError
@@ -224,6 +224,15 @@ def test_gitleaks_that_broke_off_has_found_nothing_out(clone, looked, answer):
     with pytest.raises(NewflowError, match="nobody knows whether this gives away a key") as refused:
         going(clone, f"refs/heads/work {commit(clone, 'a.py')} refs/heads/work {NONE}")
     assert (refused.value.hint == proc.BUSY) == (answer.get("code") == 124)
+
+
+def test_a_list_of_false_alarms_behind_a_link_stops_the_push(clone, looked, monkeypatch):
+    """gitleaks would follow it, and nobody would hear what is hidden there."""
+    head = commit(clone, "a.py")
+    monkeypatch.setattr(paths, "is_link", lambda path: path == clone / ".gitleaksignore")
+    with pytest.raises(NewflowError, match="is a link"):
+        going(clone, f"refs/heads/work {head} refs/heads/work {NONE}")
+    assert looked["commits"] == []
 
 
 def test_the_main_branch_of_the_server_gets_only_what_main_has_here(clone, looked):

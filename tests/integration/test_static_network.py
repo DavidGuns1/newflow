@@ -2,10 +2,11 @@
 
 import json
 import shutil
+from pathlib import Path
 
 import pytest
 
-from newflow import paths, proc
+from newflow import paths, proc, tools
 from newflow.checks import baseline, static
 from newflow.config import Analyser, Config
 
@@ -73,6 +74,21 @@ def test_a_python_project(project):
     result = static.run(project, Config(static=(Analyser("gitleaks"),)), baseline.load(None))
     assert result.failures == []
     assert result.notes == ["gitleaks:allow hides github-pat in src/Цена.py:1", ".gitleaksignore hides src/b.py:github-pat:2"]
+
+
+def test_gitleaks_follows_a_link_to_a_list_of_false_alarms(project):
+    """That is why it is not started where one is: no note would name what the file behind it hides."""
+    write(project, "src/b.py", f"TOKEN = '{KEY}'\n")
+    write(project, "docs/old.txt", "src/b.py:github-pat:1\n")
+    look = [str(tools.gitleaks()), "dir", ".", "--redact", "--exit-code", "3"]
+    assert proc.run(look, project).code == 3
+    try:
+        (project / ".gitleaksignore").symlink_to(Path("docs/old.txt"))  # as text it would lead nowhere on Windows
+    except OSError:
+        pytest.skip("this user may not create symlinks")
+    assert proc.run(look, project).code == 0
+    [failure] = static.run(project, Config(static=(Analyser("gitleaks"),)), baseline.load(None)).failures
+    assert ".gitleaksignore is a link" in failure
 
 
 ORDINARY = {  # each of these was a finding once, and 31 known projects are full of them

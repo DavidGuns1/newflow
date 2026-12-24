@@ -18,12 +18,21 @@ HUGE = 50_000_000  # such a file is not even read
 ALL: Mapping[str, object] = {"extend": {"useDefault": True}}
 
 
+def program(place: Path) -> str:
+    """gitleaks, for a look into this folder. It follows a link in place of its list of false alarms: maybe to a server, where Windows
+    introduces its user, and no note would name what is hidden there. No option of it prevents that."""
+    if paths.is_link(place / ".gitleaksignore"):
+        raise NewflowError(".gitleaksignore is a link, and nobody would hear what the file behind it hides",
+                           "delete the link without looking behind it, false alarms belong into a plain file of that name; then repeat")
+    return str(tools.gitleaks())
+
+
 def ask(place: Path, what: Sequence[str], rules: Mapping[str, object] = ALL) -> list[dict[str, Any]]:
     """Everything that it finds, in its own words. NewflowError when it did not look at all of it."""
     with tempfile.TemporaryDirectory() as folder:
         settings, report = Path(folder, "settings.toml"), Path(folder, "report.json")
         textio.write_text(settings, textio.dump_toml(rules))
-        done = proc.run([str(tools.gitleaks()), *what, "--config", str(settings), "--redact", "--no-banner", "--no-color",
+        done = proc.run([program(place), *what, "--config", str(settings), "--redact", "--no-banner", "--no-color",
                          "--exit-code", "0", "--report-format", "json", "--report-path", str(report)], place, timeout=LONGEST)
         if done.timed_out:
             raise NewflowError(f"nobody knows whether this gives away a key, gitleaks did not end within {LONGEST} s", proc.BUSY)

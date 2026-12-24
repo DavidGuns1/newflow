@@ -402,7 +402,7 @@ def _gitleaks(job: Job) -> Iterable[Finding]:
     skipped = [f"^{re.escape(path.rstrip('/'))}(?:/|$)" for path in ignored if path and path.isprintable()]
     file = job.folder / "settings.toml"  # the ignored files only to save time: `place` leaves them out as well
     textio.write_text(file, textio.dump_toml({**gitleaks.ALL, **({"allowlists": [{"paths": skipped}]} if skipped else {})}))
-    command = [str(tools.gitleaks()), "dir", ".", "--config", str(file), "--ignore-gitleaks-allow", "--redact", "--no-banner",
+    command = [gitleaks.program(job.root), "dir", ".", "--config", str(file), "--ignore-gitleaks-allow", "--redact", "--no-banner",
                "--exit-code", "0", "--report-format", "json"]
     leaks = job.report(command, "--report-path", FIRST_USE, codes=(0,))
     large: list[str] = []

@@ -487,11 +487,13 @@ def test_a_key_in_utf_16(project, programs, monkeypatch):
     assert notes() == ["not looked through for keys, too large: ключ.txt"]
 
 
-def test_a_list_of_false_alarms_behind_a_link_is_not_read(project, programs, monkeypatch):
-    """It may lead to a server, and Windows would introduce its user there."""
+def test_a_list_of_false_alarms_behind_a_link_stops_the_look_for_keys(project, programs, monkeypatch):
+    """gitleaks follows it, maybe to a server, where Windows would introduce its user, and no note would name what is hidden there."""
     write(project, ".gitleaksignore", "src/b.py:github-pat:7\n")
     monkeypatch.setattr(paths, "is_link", lambda path: path.name == ".gitleaksignore")
-    assert step(project, "gitleaks").notes == []
+    [failure] = step(project, "gitleaks").failures
+    assert failure.startswith("gitleaks checked nothing: .gitleaksignore is a link") and "plain file" in failure
+    assert programs["calls"] == []
 
 
 # --- which files count -----------------------------------------------------------------------------------------------

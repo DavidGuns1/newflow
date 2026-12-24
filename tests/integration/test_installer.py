@@ -643,12 +643,14 @@ def test_every_later_call_names_the_keys_that_are_still_there(project, monkeypat
     assert "old.py" in owner(installer.install(project))
 
 
-def test_a_list_of_false_alarms_behind_a_link_counts_as_none(project):
-    put(project, "old.py", "KEY-1\n")
-    git(project, "add", ".")
-    git(project, "commit", "-qm", "second")
+def test_a_list_of_false_alarms_behind_a_link_stops_the_installation(project, computer):
+    """gitleaks would follow it, and nobody would hear what is hidden there."""
     outside(project, ".gitleaksignore")
-    assert "old.py" in owner(installer.install(project))
+    before = everything(project), subjects(project)
+    with pytest.raises(NewflowError, match="is a link"):
+        installer.install(project)
+    assert (everything(project), subjects(project)) == before
+    assert not (computer / "gitleaks/read.json").exists()
 
 
 def test_nobody_follows_a_link_to_the_rules_for_gitleaks(project, monkeypatch):

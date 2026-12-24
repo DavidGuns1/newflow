@@ -12,7 +12,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from newflow import gitx, mask, paths, proc, textio, tools
+from newflow import gitx, mask, paths, proc, textio
 from newflow.checks import gitleaks
 from newflow.errors import NewflowError
 
@@ -117,7 +117,7 @@ def keys(root: Path, found: Survey) -> dict[str, str]:
     with tempfile.TemporaryDirectory() as folder:
         report, settings = Path(folder, "report.json"), Path(folder, "config.toml")
         settings.write_text(textio.dump_toml({**rules, "allowlists": [{"paths": skip}]} if skip else rules), encoding="utf-8")
-        done = proc.run([str(tools.gitleaks()), "dir", ".", "--no-banner", "--no-color", "--redact", "--exit-code", "0",
+        done = proc.run([gitleaks.program(root), "dir", ".", "--no-banner", "--no-color", "--redact", "--exit-code", "0",
                          "--max-target-megabytes", str(BIG // 1_000_000), "--config", str(settings), "--report-format", "json",
                          "--report-path", str(report)], root, timeout=1800)
         if done.code or not report.is_file():
