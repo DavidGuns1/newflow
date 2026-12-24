@@ -332,7 +332,7 @@ What the guard is for: haste, forgetfulness and shortcuts of an AI or a person i
 - `guard/owner.py: confirm(lines: Sequence[str]) -> None`: raises when the process runs inside an AI shell (known environment variables) or without a terminal; otherwise shows the lines and a random code to type.
 - `guard/ci.py`: `newflow verify --ci` recomputes everything from the main branch rules and the commit trailers.
 
-Commit trailers written by `done`: `Newflow-Change: fix`, `Newflow-Lesson: L-20261223-1412` or `Newflow-No-Lesson: <why>`, one `Newflow-Proof: <file>=<test>` per named test.
+Commit trailers written by `done`: `Newflow-Change: fix`, `Newflow-Lesson: L-20261223-1412` or `Newflow-No-Lesson: <why>`, one `Newflow-Proof: <file>=<test>` per named test. The body of `--message` stays above them, its last lines such as `Co-Authored-By:` stand in the same paragraph. What the AI itself begins with `Newflow-` is left out, because GitHub believes these lines.
 
 ## 10. Brain
 
