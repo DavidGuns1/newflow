@@ -33,4 +33,6 @@ def test_python_tools_have_one_exact_version_and_a_day_for_the_rest():
     pins = dict(PINS["python"])
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT00:00:00Z", pins.pop("before"))
     assert pins.keys() == {"graphifyy", "mypy", "ruff", "semgrep"}
-    assert all(re.fullmatch(r"\d+(\.\d+)+", version) for version in pins.values())
+    others = PINS["python on an Intel Mac"]
+    assert others.keys() <= pins.keys()
+    assert all(re.fullmatch(r"\d+(\.\d+)+", version) for version in (*pins.values(), *others.values()))

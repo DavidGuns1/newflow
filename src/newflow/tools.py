@@ -70,6 +70,8 @@ def renew_graphify() -> str:
 
 def pins() -> dict[str, Any]:
     content: dict[str, Any] = json.loads((Path(__file__).parent / "data" / "pins.json").read_text(encoding="utf-8"))
+    if sys.platform == "darwin" and os.uname().machine == "x86_64":  # newer versions of semgrep are made without a program for it
+        content["python"] |= content["python on an Intel Mac"]
     return content
 
 

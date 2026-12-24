@@ -9,6 +9,7 @@ import sys
 import tarfile
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -117,6 +118,15 @@ def test_a_python_tool_runs_through_uv_in_its_pinned_version(only, name):
     command = tools.python_tool(name)
     assert Path(command[0]) == uv
     assert command[1:] == ["tool", "run", "--exclude-newer", pins["before"], "--from", f"{name}=={pins[name]}", name]
+
+
+@pytest.mark.parametrize(("machine", "place"), [("x86_64", "python on an Intel Mac"), ("arm64", "python")])
+def test_an_intel_mac_gets_the_last_semgrep_that_is_made_for_it(monkeypatch, machine, place):
+    monkeypatch.setattr(sys, "platform", "win32")
+    pins = tools.pins()
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(os, "uname", lambda: SimpleNamespace(machine=machine), raising=False)
+    assert tools.pins()["python"] == {**pins["python"], "semgrep": pins[place]["semgrep"]}
 
 
 def test_a_tool_that_is_on_this_computer_needs_no_network(only):

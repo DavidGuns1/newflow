@@ -50,5 +50,8 @@
     "mypy": "2.5.0",
     "ruff": "0.17.8",
     "semgrep": "1.190.0"
+  },
+  "python on an Intel Mac": {
+    "semgrep": "1.182.1"
   }
 }

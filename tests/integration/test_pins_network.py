@@ -1,6 +1,8 @@
 """Every pin once for real: `uv run pytest -m network`. The programs run with the separate home folder of the test."""
 
 import json
+import re
+import urllib.request
 from pathlib import Path
 
 import pytest
@@ -57,6 +59,16 @@ def test_semgrep_uses_our_rules_and_leaves_the_home_folder_alone(sandbox, projec
     assert answers[0] == answers[1]  # the same findings, and the same names of all rules
     assert len(answers[0][1]) > 200
     assert strangers(sandbox) == before
+
+
+def test_semgrep_is_made_for_every_usual_system():
+    """A version without a program for this computer can be installed as well, but it does not start."""
+    pinned = json.loads((Path(tools.__file__).parent / "data/pins.json").read_text(encoding="utf-8"))
+    for place, systems in (("python", ["win_amd64", r"manylinux\w+_x86_64", r"manylinux\w+_aarch64", r"macosx\w+_arm64"]),
+                           ("python on an Intel Mac", [r"macosx\w+_x86_64"])):
+        with urllib.request.urlopen(f"https://pypi.org/pypi/semgrep/{pinned[place]['semgrep']}/json", timeout=60) as answer:
+            files = [file["filename"] for file in json.load(answer)["urls"]]
+        assert [system for system in systems if not any(re.search(rf"{system}\.whl$", file) for file in files)] == [], place
 
 
 def test_graphify_is_recognised(sandbox):
