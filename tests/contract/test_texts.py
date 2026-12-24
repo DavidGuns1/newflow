@@ -45,6 +45,11 @@ def test_the_necessary_commands_are_named():
     assert {*cli.OWNER, "doctor"} <= commands(README)
 
 
+def test_the_ai_knows_before_its_first_test_what_will_be_asked():
+    """A real model wrote one good test for a repair, of the wrong kind, and heard that only from the first `newflow done`."""
+    assert "unit tests execute the changed lines, integration and e2e tests reach each changed file" in BLOCK
+
+
 def test_both_shells_install_this_version():
     line = f'uv tool install --python 3.13 "git+https://github.com/DavidGuns1/newflow@v{__version__}"'
     for shell in ("powershell", "sh"):

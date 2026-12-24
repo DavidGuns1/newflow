@@ -4,7 +4,8 @@ A snapshot maps names for people to entries. A name is the kind and an address: 
 `http GET /orders/{id}`, `cli shop export --format`, `table orders.total`. The code is read, never run.
 What the script does not find, the AI keeps in `.newflow/contract/manual.toml`:
 
-    "http GET /orders/{id}" = "One order"                                                 # describes an entry of the code
+    "http GET /orders/{id}" = "One order"                                                 # describes an entry of the code,
+                                                                                          # however that writes the parameter
     "queue order.paid" = { signature = "id, total", about = "Sent after the payment" }    # adds an entry
 """
 
@@ -30,6 +31,7 @@ ASIDE = {"tests", "test", "__tests__", "e2e", "docs", "examples",
          "node_modules", "vendor", "site-packages", ".venv", "venv", "dist", "build"}
 NEXT_JS = re.compile(r"(?:^|(?<=/))(?:app/(?:.*/)?route|pages/api/.*)\.[jt]sx?$")  # folders are the address: app/docs/route.ts is /docs
 DESCRIBED = ("http", "cli")
+PARAMETER = re.compile(r"\{[^{}]*\}|<[^<>]*>|\[\[?[^\[\]]*\]\]?|(?<=/):\w+")  # {id}, <int:id>, [id], [[...id]], :id
 UNREADABLE = "unreadable"
 UNSURE = "unsure "  # begins the names of places
 
@@ -100,13 +102,19 @@ def _add_manual(found: dict[str, Entry], content: bytes | None) -> None:
     except (ValueError, RecursionError) as error:
         found.update([unreadable(MANUAL, 1, str(error))])
         return
+    routes: dict[str, list[str]] = {}
+    for name, entry in found.items():
+        if entry.kind == "http":
+            routes.setdefault(_address(name), []).append(name)
     for key, value in lines.items():
+        same = routes.get(_address(key), [])
+        name = same[0] if key not in found and len(same) == 1 else key
         told = {"about": value} if isinstance(value, str) else value
         if len(key.split()) < 2 or not isinstance(told, dict) or not told.keys() <= {"signature", "about"} \
                 or not all(isinstance(text, str) for text in told.values()):
             problem = f'{key!r}: write "<kind> <name>" = "description", or = {{ signature = "...", about = "..." }}'
-        elif key in found:
-            found[key] = replace(found[key], about=found[key].about or told.get("about", ""))
+        elif name in found:
+            found[name] = replace(found[name], about=found[name].about or told.get("about", ""))
             continue
         elif "signature" in told:
             found[key] = Entry(key.split()[0], told["signature"], told.get("about", ""), MANUAL)
@@ -114,6 +122,11 @@ def _add_manual(found: dict[str, Entry], content: bytes | None) -> None:
         else:
             problem = f"{key!r} is not in the code: remove the line, or give it a signature to add it"
         found[f"{UNREADABLE} {MANUAL} {key}"] = Entry(UNREADABLE, "", problem, MANUAL)
+
+
+def _address(route: str) -> str:
+    """The same for `/orders/{id}`, `/orders/<int:number>/`, `/orders/:id` and `/orders/[id]`."""
+    return PARAMETER.sub("{}", route).rstrip("/")
 
 
 def _file(entry: Entry) -> str:
@@ -155,7 +168,8 @@ def step(old: Mapping[str, Entry], new: Mapping[str, Entry], *, tests: Iterable[
     for key, entry in sorted(new.items()):
         if entry.kind == UNREADABLE:
             harmless = key in old or key.startswith(UNSURE)
-            (notes if harmless else failures).append(f"{entry.where}: cannot be read, its interface is unknown: {entry.about}")
+            unknown = "" if entry.where == MANUAL else "cannot be read, its interface is unknown: "
+            (notes if harmless else failures).append(f"{entry.where}: {unknown}{entry.about}")
     for key in diff.undescribed:
         failures.append(f"{key} has no description. Write a docstring, a help text or a comment above it at {new[key].where}, "
                         f'or a line in {MANUAL}: {_json(key)} = "what it does"')

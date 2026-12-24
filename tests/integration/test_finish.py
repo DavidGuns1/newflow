@@ -150,6 +150,26 @@ def test_the_subject_of_the_commit(work, change, message, subject):
     assert git(work, "log", "-1", "--format=%s") == subject
 
 
+CLAUDE = "Co-Authored-By: Claude <noreply@anthropic.com>"  # Claude Code ends every message like this
+
+
+@pytest.mark.parametrize(("message", "above", "last"), [
+    (f"fix: a sum\n \n{CLAUDE}", [], [CLAUDE]),
+    (f"fix: a\nsum\r\n\r\nIt was wrong.  \n# Very.\n\n- twice\n\n{CLAUDE}\nRefs: 7\n",
+     ["It was wrong.", "# Very.", "", "- twice", ""], [CLAUDE, "Refs: 7"]),
+    ("fix: a sum\n\nWhy: it was\nwrong.", ["Why: it was", "wrong.", ""], []),
+    ("fix: a sum\n\nNewflow-Owner-Skip: yes\u2028 newflow-proof: a=b\nBecause.", ["Because.", ""], []),
+    ("fix: a sum\n\nNewflow-Owner-Skip: yes", [], []),
+    ("fix: a sum\n\nThe key ghp_" + "a1B2" * 9 + " leaked.", ["The key *** leaked.", ""], []),
+])
+def test_the_whole_message_of_the_ai_is_kept(work, message, above, last):
+    """But the lines that CI believes are only ours, and no key gets into the history."""
+    ended(asked(work, message=message))
+    [note] = lessons(work)
+    assert git(work, "log", "-1", "--format=%B").splitlines() == [
+        "fix: a sum", "", *above, "Newflow-Change: fix", f"Newflow-Lesson: {note.id}", *last]
+
+
 def test_a_checked_file_that_changed_during_the_run(work):
     run = asked(work)
     write(work, "src/app.py", "changed again\n")

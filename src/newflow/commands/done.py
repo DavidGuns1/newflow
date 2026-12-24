@@ -12,7 +12,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--no-lesson", metavar="WHY", default="", help="there is nothing to learn from this change, and why")
     parser.add_argument("--proof", metavar="FILE=TEST", action="append", default=[],
                         help="the test that notices a change in a style, a markup, a settings or a migration file; may be repeated")
-    parser.add_argument("--message", default="", help="subject of the commit, otherwise the title of the lesson")
+    parser.add_argument("--message", default="", help="message of the commit, otherwise the title of the lesson")
 
 
 def run(args: argparse.Namespace) -> int:

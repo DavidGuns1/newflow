@@ -607,6 +607,39 @@ def test_the_list_of_the_ai():
     problems = {key: entry.about for key, entry in found.items() if entry.kind == "unreadable"}
     assert len(problems) == 3
     assert "is not in the code" in problems["unreadable .newflow/contract/manual.toml http GET /gone"]
+    [gone] = [failure for failure in step({}, found).failures if "/gone" in failure]
+    assert gone.startswith(".newflow/contract/manual.toml: 'http GET /gone' is not in the code: remove the line")
+
+
+FLASK = 'from flask import Flask\n@app.get("{}")\ndef f(**names): ...\n'
+
+
+@pytest.mark.parametrize("told", ["{id}", "<int:id>", ":id", "[id]"])
+@pytest.mark.parametrize(("path", "code", "name"), [
+    ("web.py", FLASK.format("/carts/<int:number>/lines"), "http GET /carts/<int:number>/lines"),
+    ("web.py", 'from fastapi import FastAPI\n@app.get("/carts/{number}/lines/")\ndef f(number): ...', "http GET /carts/{number}/lines/"),
+    ("web.js", 'const app = require("express")();\napp.get("/carts/:number/lines", (a, b) => b.end());', "http GET /carts/:number/lines"),
+    ("app/carts/[number]/lines/route.ts", "export function GET() {}", "http GET /carts/[number]/lines"),
+    ("app/carts/[[...number]]/lines/route.ts", "export function GET() {}", "http GET /carts/[[...number]]/lines"),
+])
+def test_a_description_finds_its_route_in_whatever_way_the_parameter_is_written(path, code, name, told):
+    for value in ('"The lines"', '{ about = "The lines", signature = "(id)" }'):
+        files = {path: code.encode(), ".newflow/contract/manual.toml": f'"http GET /carts/{told}/lines" = {value}'.encode()}
+        found = snapshot(files.get, files)
+        assert {key: entry.about for key, entry in found.items() if entry.kind not in ("python", "js")} == {name: "The lines"}
+        assert "(id)" not in found[name].signature, "the code is the better witness"
+
+
+def test_a_description_does_not_go_to_another_route():
+    routes = ("/carts/<int:number>", "/carts/<name>", "/orders/<id>/lines", "/orders/<id>/all", "/files/<name>.xml", "/bills")
+    told = ("/carts/{id}", "/orders/{id}", "/orders/{id}/{part}", "/orders/all/lines", "/files/{name}.json", "/{bills}")
+    manual = "".join(f'"http GET {name}" = "Wrong"\n' for name in told) + '"http POST /bills" = "Wrong"\n"http GET /carts/<name>" = "Right"'
+    files = {f"{number}.py": FLASK.format(name).encode() for number, name in enumerate(routes)}
+    files[".newflow/contract/manual.toml"] = manual.encode()
+    found = snapshot(files.get, files)
+    assert {key: entry.about for key, entry in found.items() if entry.kind == "http"} == {
+        f"http GET {name}": "Right" if name == "/carts/<name>" else "" for name in routes}
+    assert len([key for key, entry in found.items() if entry.kind == "unreadable"]) == len(told) + 1
 
 
 @pytest.mark.parametrize(("content", "reason"), [
