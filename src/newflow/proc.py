@@ -43,6 +43,11 @@ class Result:
     timed_out: bool
 
 
+def why(done: Result, said: str) -> str:
+    """The reason of a failure. What the program has `said` last is none when it had no time left."""
+    return f"no answer within {done.seconds:.0f} s. {BUSY}" if done.timed_out else said
+
+
 class StartError(NewflowError):
     def __init__(self, code: int, message: str) -> None:
         super().__init__(message)

@@ -121,7 +121,7 @@ def keys(root: Path, found: Survey) -> dict[str, str]:
                          "--max-target-megabytes", str(BIG // 1_000_000), "--config", str(settings), "--report-format", "json",
                          "--report-path", str(report)], root, timeout=1800)
         if done.code or not report.is_file():
-            raise NewflowError(f"gitleaks could not look for keys in the project: {mask.end(done.out, 500)}",
+            raise NewflowError(f"gitleaks could not look for keys in the project: {proc.why(done, mask.end(done.out, 500))}",
                                "repair .gitleaks.toml if it is named there, then repeat")
         leaks = {_plain(finding["File"].replace("\\", "/")): "key" for finding in json.loads(report.read_text(encoding="utf-8")) or []}
     unread: list[str] = []

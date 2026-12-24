@@ -50,7 +50,7 @@ def bring(settings: Config) -> dict[str, str]:
 def _start(name: str) -> None:
     done = proc.run([*tools.python_tool(name), "--version"], Path.home(), env=tools.quiet_env(), timeout=600)
     if done.code:
-        raise NewflowError(f"it does not start: {mask.end(done.out, 300)}")
+        raise NewflowError(f"it does not start: {proc.why(done, mask.end(done.out, 300))}")
 
 
 def read_library() -> list[str]:
@@ -70,7 +70,7 @@ def code_map(root: Path, code: bool) -> list[str]:
         done = proc.run([tools.uv(), *command], Path.home(), timeout=600)
         found = tools.graphify()
         if found is None:
-            raise NewflowError(f"`uv {' '.join(command)}` failed: {mask.end(done.out, 150)}")
+            raise NewflowError(f"`uv {' '.join(command)}` failed: {proc.why(done, mask.end(done.out, 150))}")
         lines.append(f"installed on this computer: Graphify {found.version}")
     elif tools.numbers(found.version) < tools.numbers(pin):
         lines += [f"Graphify {found.version} is older than the checked {pin} and was left alone", ask_to_renew()]
@@ -144,7 +144,7 @@ def _install_hooks(root: Path, program: Path) -> None:
     if driver is None:
         gitx.try_git(root, "config", "--local", "--remove-section", "merge.graphify")
     if done.code:
-        raise NewflowError(f"`graphify hook install` failed: {mask.end(done.out, 300)}")
+        raise NewflowError(f"`graphify hook install` failed: {proc.why(done, mask.end(done.out, 300))}")
 
 
 def forget(root: Path) -> list[str]:

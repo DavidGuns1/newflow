@@ -194,6 +194,8 @@ def graphify() -> Graphify | None:
             raise NewflowError(f"NEWFLOW_GRAPHIFY names {named}, which is not a program")
         return None
     answer = proc.run([program, "--version"], Path.home(), env=quiet_env(), timeout=60)
+    if answer.timed_out:
+        raise NewflowError(f"{program} gave no answer within {answer.seconds:.0f} s", proc.BUSY)
     version = re.search(r"^graphify (\d+(?:\.\d+)+)", answer.out, re.MULTILINE)
     if answer.code or not version:
         from newflow import mask

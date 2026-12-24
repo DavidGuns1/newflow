@@ -304,6 +304,8 @@ def _python(root: Path, suite: Suite) -> Answer:
     if not found:
         name = "python3" if os.name != "nt" and proc.find("python3", Path.home(), os.environ) else "python"
         done = proc.run([name, "-c", ASK], Path.home(), timeout=20)  # not in the project: its files could take the place of Python's own
+        if done.timed_out:
+            return "warn", f"{name} gave no answer within {done.seconds:.0f} s", proc.BUSY
         if done.code:
             return "fail", f"{name} does not start: {mask.end(done.out, 200)}", _in(suite.cwd, OWN_PYTHON)
         names, python = done.out, [name]
