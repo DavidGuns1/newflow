@@ -202,8 +202,9 @@ def test_calls_at_the_same_time_lose_nothing(installed):
 ])
 def test_a_call_with_nothing_to_say_loads_nothing_heavy(installed, payload):
     code = "import sys; from newflow import cli; cli.main(['hook', 'claude']); print(*sys.modules, file=sys.stderr)"
+    unmeasured = {name: value for name, value in os.environ.items() if name != "COVERAGE_PROCESS_CONFIG"}  # coverage is heavy itself
     run = subprocess.run([sys.executable, "-P", "-c", code], cwd=installed, input=json.dumps(payload(installed)).encode(),
-                         capture_output=True, check=True)
+                         env=unmeasured, capture_output=True, check=True)
     modules = set(run.stderr.decode().split())
     assert "newflow.ides.claude" in modules
     # pathlib itself brings urllib.parse in

@@ -113,8 +113,9 @@ def only(sandbox, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("name", ["ruff", "mypy", "semgrep"])
-def test_a_python_tool_runs_through_uv_in_its_pinned_version(only, name):
+def test_a_python_tool_runs_through_uv_in_its_pinned_version(only, monkeypatch, name):
     uv = program(only, "uv", "not in the cache", 1)
+    monkeypatch.setattr(sysconfig, "get_platform", lambda: "a usual one")
     pins = tools.pins()["python"]
     command = tools.python_tool(name)
     assert Path(command[0]) == uv
