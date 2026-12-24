@@ -1,0 +1,121 @@
+"""Every analyser once for real: `uv run pytest -m network`. `analysers.py` relies on the forms of their answers and on their options."""
+
+import json
+import shutil
+
+import pytest
+
+from newflow import paths, proc
+from newflow.checks import baseline, static
+from newflow.config import Analyser, Config
+
+pytestmark = pytest.mark.network
+KEY = "ghp_" + "aB3dE6gH9jK2mN5pQ8sT1vW4yZ7012345678"
+TEST = "from app import run\n\n\ndef test_run() -> None:\n    password = 'hunter2hunter2'\n    assert run(password) == 1\n"
+
+
+def write(root, name, text):
+    file = root / name
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(text, encoding="utf-8")
+
+
+def contents(root):
+    return {file: file.read_bytes() for file in root.rglob("*") if file.is_file() and ".git" not in file.relative_to(root).parts}
+
+
+def rules(old):
+    return {(row["tool"], row["rule"], row["path"], row["text"]) for row in old["findings"]}
+
+
+def test_a_python_project(project):
+    write(project, "src/app.py", "import os\nimport subprocess\n\n\ndef run(command: str) -> int:\n"
+                                 "    subprocess.call(command, shell=True)\n    return 'x'\n")
+    for name in ("tests/unit/test_app.py", "tests/integration/test_app.py"):  # two modules with one name
+        write(project, name, TEST)
+    write(project, "Новое.py", "type Number = int\n")  # the syntax of Python 3.12
+    write(project, "broken.py", "def (:\n    x = = 1\n")
+    write(project, ".gitignore", "build/\n.env\n")
+    write(project, "build/broken.py", "def (:\n")
+    write(project, ".env", f"TOKEN={KEY}\n")
+    write(project, ".gitleaks.toml", "[[allowlists]]\npaths = ['''.*''']\n")
+    config = Config(static=(Analyser("ruff"), Analyser("mypy"), Analyser("semgrep"), Analyser("gitleaks")))
+    before = contents(project)
+
+    old = baseline.make(project, config)
+    call = "subprocess.call(command, shell=True)"
+    assert {("ruff", "F401", "src/app.py", "import os"), ("ruff", "S602", "src/app.py", call),
+            ("ruff", "invalid-syntax", "broken.py", "def (:"), ("mypy", "return-value", "src/app.py", "return 'x'"),
+            ("semgrep", "python.lang.security.audit.subprocess-shell-true", "src/app.py", call)} <= rules(old)
+    assert {row["path"] for row in old["findings"]} == {"src/app.py", "broken.py"}  # neither the tests nor the new syntax
+    assert {row["rule"] for row in old["findings"] if row["tool"] == "mypy"} == {"return-value", "unreadable"}
+
+    result = static.run(project, config, baseline.load(json.dumps(old)))
+    assert result.failures == []
+    assert result.notes == ["mypy cannot read broken.py", "semgrep did not understand all of broken.py"]
+    assert contents(project) == before  # no cache, no report
+
+    write(project, "src/Цена.py", f"import subprocess\n\nfrom app import run\n\nTOKEN = '{KEY}'\nx: str = run('a')\n"
+                                  "subprocess.call(input(), shell=True)\nprint(nowhere)\n")
+    result = static.run(project, config, baseline.load(json.dumps(old)))
+    found = {tuple(failure.split(": ")[:2]) for failure in result.failures}
+    assert {("src/Цена.py:5", "gitleaks github-pat"), ("src/Цена.py:6", "mypy assignment"), ("src/Цена.py:8", "ruff F821"),
+            ("src/Цена.py:7", "semgrep python.lang.security.audit.subprocess-shell-true")} <= found
+    assert all(place.startswith("src/Цена.py:") for place, _ in found)
+    assert KEY not in result.to_json()
+
+    write(project, "src/Цена.py", f"TOKEN = '{KEY}'  # gitleaks:allow\n")
+    write(project, "src/b.py", f"\nTOKEN = '{KEY}'\n")
+    write(project, ".gitleaksignore", "src/b.py:github-pat:2\n")
+    result = static.run(project, Config(static=(Analyser("gitleaks"),)), baseline.load(None))
+    assert result.failures == []
+    assert result.notes == ["gitleaks:allow hides github-pat in src/Цена.py:1", ".gitleaksignore hides src/b.py:github-pat:2"]
+
+
+@pytest.fixture
+def web(project):
+    write(project, "web/package.json", '{"name": "web", "private": true}')
+    write(project, ".gitignore", "node_modules/\n")
+    if not shutil.which("npm"):
+        pytest.skip("npm is not installed")
+    done = proc.run(["npm", "install", "--no-audit", "--no-fund", "--save-dev", "typescript", "eslint"], project / "web", timeout=300)
+    assert done.code == 0, done.out
+    return project
+
+
+def test_a_web_project(web):
+    write(web, "web/tsconfig.json", '{"files": [], "references": [{"path": "./tsconfig.app.json"}]}')
+    write(web, "web/tsconfig.app.json", '{\n  // as in the template of Vite\n  "compilerOptions": {"strict": true, "composite": true, '
+                                        '"noEmit": true},\n  "include": ["src"],\n}\n')
+    write(web, "web/eslint.config.js", "module.exports = [{rules: {'no-undef': 'error', 'no-unused-vars': 'warn'}, "
+                                       "languageOptions: {globals: {module: true}}}]\n")
+    write(web, "web/src/Цена (1).ts", "export const n: number = 'x'\n")
+    write(web, "web/src/x.js", "foo(1)\nlet a = 2\n")
+    config = Config(static=(Analyser("tsc", cwd="web"), Analyser("eslint", cwd="web")))
+    before = contents(web)
+    old = baseline.make(web, config)
+    assert rules(old) == {("tsc", "TS2322", "web/src/Цена (1).ts", "export const n: number = 'x'"),
+                          ("eslint", "no-undef", "web/src/x.js", "foo(1)")}
+    assert static.run(web, config, baseline.load(json.dumps(old))).failures == []
+    assert contents(web) == before
+
+    write(web, "web/src/b.ts", "const = 1\n")  # hides every error of the types
+    result = static.run(web, config, baseline.load(json.dumps(old)))
+    assert {failure.split(": ")[0] for failure in result.failures} == {"web/src/b.ts:1"}
+    assert result.notes == ["tsc looks at no types until web/src/b.ts can be read"]
+
+    write(web, "web/src/worse.js", "const = 1\n")  # eslint goes on with the other files by itself
+    old = baseline.make(web, config)
+    assert {("eslint", "parse-error", "web/src/worse.js", "const = 1"), ("eslint", "no-undef", "web/src/x.js", "foo(1)")} <= rules(old)
+    result = static.run(web, config, baseline.load(json.dumps(old)))
+    assert (result.failures, result.notes) == ([], ["tsc looks at no types until web/src/b.ts can be read"])
+    write(web, "web/src/c.ts", "let x = (\n")
+    failures = static.run(web, config, baseline.load(json.dumps(old))).failures
+    assert {failure.split(": ")[0].partition(":")[0] for failure in failures} == {"web/src/c.ts"}
+
+
+def test_packages_that_are_not_installed(project):
+    result = static.run(project, Config(static=(Analyser("tsc"), Analyser("eslint"))), baseline.load(None))
+    assert [failure.split(":")[0] for failure in result.failures] == ["tsc checked nothing", "eslint checked nothing"]
+    assert all("npm install" in failure for failure in result.failures)
+    assert not (paths.home() / "npm").exists()

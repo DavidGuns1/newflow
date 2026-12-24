@@ -1,0 +1,112 @@
+[
+ {
+  "payload": {
+   "event": "start",
+   "session": "ses_00000000-0000-0000-0000-000000000001",
+   "cwd": "C:\\Мой проект"
+  }
+ },
+ {
+  "payload": {
+   "event": "after",
+   "session": "ses_00000000-0000-0000-0000-000000000001",
+   "cwd": "C:\\Мой проект",
+   "tool": "shell",
+   "input": {
+    "command": "echo 1"
+   },
+   "output": "1\r\n",
+   "failed": false,
+   "exit": 0,
+   "seconds": 0.573
+  }
+ },
+ {
+  "payload": {
+   "event": "after",
+   "session": "ses_00000000-0000-0000-0000-000000000001",
+   "cwd": "C:\\Мой проект",
+   "tool": "shell",
+   "input": {
+    "command": "git no-such-command"
+   },
+   "output": "git: 'no-such-command' is not a git command. See 'git --help'.\n",
+   "failed": false,
+   "exit": 1,
+   "seconds": 0.342
+  }
+ },
+ {
+  "payload": {
+   "event": "after",
+   "session": "ses_00000000-0000-0000-0000-000000000001",
+   "cwd": "C:\\Мой проект",
+   "tool": "write",
+   "input": {
+    "path": "C:\\Мой проект\\src\\новый файл.py",
+    "content": "n = 1\n"
+   },
+   "output": "Created file successfully: src/новый файл.py",
+   "failed": false
+  }
+ },
+ {
+  "payload": {
+   "event": "after",
+   "session": "ses_00000000-0000-0000-0000-000000000001",
+   "cwd": "C:\\Мой проект",
+   "tool": "edit",
+   "input": {
+    "path": "C:\\Мой проект\\src\\app.py",
+    "oldString": "a + b",
+    "newString": "b + a"
+   },
+   "output": "Edited src/app.py (1 replacement)",
+   "failed": false
+  }
+ },
+ {
+  "payload": {
+   "event": "after",
+   "session": "ses_00000000-0000-0000-0000-000000000001",
+   "cwd": "C:\\Мой проект",
+   "tool": "edit",
+   "input": {
+    "path": "C:\\Мой проект\\src\\app.py",
+    "oldString": "not there",
+    "newString": "x"
+   },
+   "output": "Could not find oldString in C:\\Мой проект\\src\\app.py. It must match exactly, including whitespace and indentation.",
+   "failed": true
+  }
+ },
+ {
+  "payload": {
+   "event": "after",
+   "session": "ses_00000000-0000-0000-0000-000000000001",
+   "cwd": "C:\\Мой проект",
+   "tool": "grep",
+   "input": {
+    "pattern": "def add"
+   },
+   "output": "Found 1 matches\nC:\\Мой проект\\src\\app.py:\n  Line 1: def add(a, b):\r\n",
+   "failed": false
+  }
+ },
+ {
+  "payload": {
+   "event": "stop",
+   "session": "ses_00000000-0000-0000-0000-000000000001",
+   "cwd": "C:\\Мой проект",
+   "again": false
+  }
+ },
+ {
+  "payload": {
+   "event": "stop",
+   "session": "ses_00000000-0000-0000-0000-000000000001",
+   "cwd": "C:\\Мой проект",
+   "again": true
+  }
+ }
+]

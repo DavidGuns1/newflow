@@ -1,0 +1,739 @@
+{
+ "config": {
+  "argv": [
+   "C:\\Program Files\\nodejs\\node.exe",
+   "@ROOT@\\node_modules\\@playwright\\test\\cli.js",
+   "test",
+   "--reporter=json",
+   "--output=@ROOT@\\out\\pw"
+  ],
+  "configFile": "@ROOT@\\playwright.config.js",
+  "rootDir": "@ROOT@/e2e",
+  "failOnFlakyTests": false,
+  "forbidOnly": false,
+  "fullyParallel": false,
+  "globalSetup": null,
+  "globalTeardown": null,
+  "globalTimeout": 0,
+  "grep": {},
+  "grepInvert": null,
+  "maxFailures": 0,
+  "metadata": {
+   "actualWorkers": 4
+  },
+  "preserveOutput": "always",
+  "projects": [
+   {
+    "outputDir": "@ROOT@/out/pw",
+    "repeatEach": 1,
+    "retries": 0,
+    "metadata": {
+     "actualWorkers": 4
+    },
+    "id": "one",
+    "name": "one",
+    "testDir": "@ROOT@/e2e",
+    "testIgnore": [],
+    "testMatch": [
+     "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+    ],
+    "timeout": 30000
+   },
+   {
+    "outputDir": "@ROOT@/out/pw",
+    "repeatEach": 1,
+    "retries": 0,
+    "metadata": {
+     "actualWorkers": 4
+    },
+    "id": "two",
+    "name": "two",
+    "testDir": "@ROOT@/e2e",
+    "testIgnore": [],
+    "testMatch": [
+     "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+    ],
+    "timeout": 30000
+   }
+  ],
+  "filteredProjects": [
+   {
+    "grep": {},
+    "grepInvert": null,
+    "outputDir": "@ROOT@\\out\\pw",
+    "repeatEach": 1,
+    "retries": 0,
+    "metadata": {
+     "actualWorkers": 4
+    },
+    "name": "one",
+    "testDir": "@ROOT@\\e2e",
+    "snapshotDir": "@ROOT@\\e2e",
+    "testIgnore": [],
+    "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+    "timeout": 30000,
+    "use": {
+     "baseURL": "http://127.0.0.1:41874"
+    },
+    "dependencies": [],
+    "ignoreSnapshots": false,
+    "webServer": [],
+    "__projectId": "one"
+   },
+   {
+    "grep": {},
+    "grepInvert": null,
+    "outputDir": "@ROOT@\\out\\pw",
+    "repeatEach": 1,
+    "retries": 0,
+    "metadata": {
+     "actualWorkers": 4
+    },
+    "name": "two",
+    "testDir": "@ROOT@\\e2e",
+    "snapshotDir": "@ROOT@\\e2e",
+    "testIgnore": [],
+    "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+    "timeout": 30000,
+    "use": {
+     "baseURL": "http://127.0.0.1:41874"
+    },
+    "dependencies": [],
+    "ignoreSnapshots": false,
+    "webServer": [],
+    "__projectId": "two"
+   }
+  ],
+  "quiet": false,
+  "reporter": [
+   [
+    "json"
+   ]
+  ],
+  "reportSlowTests": {
+   "max": 5,
+   "threshold": 300000
+  },
+  "shard": null,
+  "tags": [],
+  "updateSnapshots": "default",
+  "updateSourceMethod": "patch",
+  "version": "1.66.1",
+  "workers": 8,
+  "webServer": {
+   "command": "node src/server.js 41874",
+   "url": "http://127.0.0.1:41874",
+   "reuseExistingServer": false
+  }
+ },
+ "suites": [
+  {
+   "title": "bad.spec.js",
+   "file": "bad.spec.js",
+   "column": 0,
+   "line": 0,
+   "specs": [
+    {
+     "title": "падает",
+     "ok": false,
+     "tags": [],
+     "tests": [
+      {
+       "timeout": 30000,
+       "annotations": [],
+       "expectedStatus": "passed",
+       "projectId": "one",
+       "projectName": "one",
+       "results": [
+        {
+         "workerIndex": 0,
+         "parallelIndex": 0,
+         "status": "failed",
+         "duration": 15,
+         "error": {
+          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m90\u001b[39m",
+          "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m90\u001b[39m\n    at @ROOT@\\e2e\\bad.spec.js:5:29",
+          "location": {
+           "file": "@ROOT@\\e2e\\bad.spec.js",
+           "column": 29,
+           "line": 5
+          },
+          "snippet": " \u001b[90m 3 |\u001b[39m\n \u001b[90m 4 |\u001b[39m test(\u001b[32m'падает'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 5 |\u001b[39m   expect(discount(\u001b[35m100\u001b[39m\u001b[33m,\u001b[39m \u001b[35m10\u001b[39m))\u001b[33m.\u001b[39mtoBe(\u001b[35m1\u001b[39m)\n \u001b[90m   |\u001b[39m                             \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 6 |\u001b[39m })\n \u001b[90m 7 |\u001b[39m test(\u001b[32m'only in one project'\u001b[39m\u001b[33m,\u001b[39m ({}\u001b[33m,\u001b[39m testInfo) \u001b[33m=>\u001b[39m {\n \u001b[90m 8 |\u001b[39m   expect(testInfo\u001b[33m.\u001b[39mproject\u001b[33m.\u001b[39mname)\u001b[33m.\u001b[39mtoBe(\u001b[32m'one'\u001b[39m)"
+         },
+         "errors": [
+          {
+           "location": {
+            "file": "@ROOT@\\e2e\\bad.spec.js",
+            "column": 29,
+            "line": 5
+           },
+           "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m90\u001b[39m\n\n  3 |\n  4 | test('падает', () => {\n> 5 |   expect(discount(100, 10)).toBe(1)\n    |                             ^\n  6 | })\n  7 | test('only in one project', ({}, testInfo) => {\n  8 |   expect(testInfo.project.name).toBe('one')\n    at @ROOT@\\e2e\\bad.spec.js:5:29"
+          }
+         ],
+         "stdout": [],
+         "stderr": [],
+         "retry": 0,
+         "startTime": "2026-12-23T22:15:42.950Z",
+         "annotations": [],
+         "attachments": [
+          {
+           "name": "error-context",
+           "contentType": "text/markdown",
+           "path": "@ROOT@\\out\\pw\\bad-падает-one\\error-context.md"
+          }
+         ],
+         "errorLocation": {
+          "file": "@ROOT@\\e2e\\bad.spec.js",
+          "column": 29,
+          "line": 5
+         }
+        }
+       ],
+       "status": "unexpected"
+      },
+      {
+       "timeout": 30000,
+       "annotations": [],
+       "expectedStatus": "passed",
+       "projectId": "two",
+       "projectName": "two",
+       "results": [
+        {
+         "workerIndex": 2,
+         "parallelIndex": 2,
+         "status": "failed",
+         "duration": 5,
+         "error": {
+          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m90\u001b[39m",
+          "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m90\u001b[39m\n    at @ROOT@\\e2e\\bad.spec.js:5:29",
+          "location": {
+           "file": "@ROOT@\\e2e\\bad.spec.js",
+           "column": 29,
+           "line": 5
+          },
+          "snippet": " \u001b[90m 3 |\u001b[39m\n \u001b[90m 4 |\u001b[39m test(\u001b[32m'падает'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 5 |\u001b[39m   expect(discount(\u001b[35m100\u001b[39m\u001b[33m,\u001b[39m \u001b[35m10\u001b[39m))\u001b[33m.\u001b[39mtoBe(\u001b[35m1\u001b[39m)\n \u001b[90m   |\u001b[39m                             \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 6 |\u001b[39m })\n \u001b[90m 7 |\u001b[39m test(\u001b[32m'only in one project'\u001b[39m\u001b[33m,\u001b[39m ({}\u001b[33m,\u001b[39m testInfo) \u001b[33m=>\u001b[39m {\n \u001b[90m 8 |\u001b[39m   expect(testInfo\u001b[33m.\u001b[39mproject\u001b[33m.\u001b[39mname)\u001b[33m.\u001b[39mtoBe(\u001b[32m'one'\u001b[39m)"
+         },
+         "errors": [
+          {
+           "location": {
+            "file": "@ROOT@\\e2e\\bad.spec.js",
+            "column": 29,
+            "line": 5
+           },
+           "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m90\u001b[39m\n\n  3 |\n  4 | test('падает', () => {\n> 5 |   expect(discount(100, 10)).toBe(1)\n    |                             ^\n  6 | })\n  7 | test('only in one project', ({}, testInfo) => {\n  8 |   expect(testInfo.project.name).toBe('one')\n    at @ROOT@\\e2e\\bad.spec.js:5:29"
+          }
+         ],
+         "stdout": [],
+         "stderr": [],
+         "retry": 0,
+         "startTime": "2026-12-23T22:15:43.189Z",
+         "annotations": [],
+         "attachments": [
+          {
+           "name": "error-context",
+           "contentType": "text/markdown",
+           "path": "@ROOT@\\out\\pw\\bad-падает-two\\error-context.md"
+          }
+         ],
+         "errorLocation": {
+          "file": "@ROOT@\\e2e\\bad.spec.js",
+          "column": 29,
+          "line": 5
+         }
+        }
+       ],
+       "status": "unexpected"
+      }
+     ],
+     "id": "b9bab8540fac90421e4b-fd6096e7b9fc3331ecdb",
+     "file": "bad.spec.js",
+     "line": 4,
+     "column": 1
+    },
+    {
+     "title": "only in one project",
+     "ok": false,
+     "tags": [],
+     "tests": [
+      {
+       "timeout": 30000,
+       "annotations": [],
+       "expectedStatus": "passed",
+       "projectId": "one",
+       "projectName": "one",
+       "results": [
+        {
+         "workerIndex": 4,
+         "parallelIndex": 0,
+         "status": "passed",
+         "duration": 5,
+         "errors": [],
+         "stdout": [],
+         "stderr": [],
+         "retry": 0,
+         "startTime": "2026-12-23T22:15:57.873Z",
+         "annotations": [],
+         "attachments": []
+        }
+       ],
+       "status": "expected"
+      },
+      {
+       "timeout": 30000,
+       "annotations": [],
+       "expectedStatus": "passed",
+       "projectId": "two",
+       "projectName": "two",
+       "results": [
+        {
+         "workerIndex": 5,
+         "parallelIndex": 2,
+         "status": "failed",
+         "duration": 6,
+         "error": {
+          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"one\"\u001b[39m\nReceived: \u001b[31m\"two\"\u001b[39m",
+          "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"one\"\u001b[39m\nReceived: \u001b[31m\"two\"\u001b[39m\n    at @ROOT@\\e2e\\bad.spec.js:8:33",
+          "location": {
+           "file": "@ROOT@\\e2e\\bad.spec.js",
+           "column": 33,
+           "line": 8
+          },
+          "snippet": " \u001b[90m  6 |\u001b[39m })\n \u001b[90m  7 |\u001b[39m test(\u001b[32m'only in one project'\u001b[39m\u001b[33m,\u001b[39m ({}\u001b[33m,\u001b[39m testInfo) \u001b[33m=>\u001b[39m {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m  8 |\u001b[39m   expect(testInfo\u001b[33m.\u001b[39mproject\u001b[33m.\u001b[39mname)\u001b[33m.\u001b[39mtoBe(\u001b[32m'one'\u001b[39m)\n \u001b[90m    |\u001b[39m                                 \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m  9 |\u001b[39m })\n \u001b[90m 10 |\u001b[39m"
+         },
+         "errors": [
+          {
+           "location": {
+            "file": "@ROOT@\\e2e\\bad.spec.js",
+            "column": 33,
+            "line": 8
+           },
+           "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"one\"\u001b[39m\nReceived: \u001b[31m\"two\"\u001b[39m\n\n   6 | })\n   7 | test('only in one project', ({}, testInfo) => {\n>  8 |   expect(testInfo.project.name).toBe('one')\n     |                                 ^\n   9 | })\n  10 |\n    at @ROOT@\\e2e\\bad.spec.js:8:33"
+          }
+         ],
+         "stdout": [],
+         "stderr": [],
+         "retry": 0,
+         "startTime": "2026-12-23T22:15:59.033Z",
+         "annotations": [],
+         "attachments": [
+          {
+           "name": "error-context",
+           "contentType": "text/markdown",
+           "path": "@ROOT@\\out\\pw\\bad-only-in-one-project-two\\error-context.md"
+          }
+         ],
+         "errorLocation": {
+          "file": "@ROOT@\\e2e\\bad.spec.js",
+          "column": 33,
+          "line": 8
+         }
+        }
+       ],
+       "status": "unexpected"
+      }
+     ],
+     "id": "b9bab8540fac90421e4b-ac62bec68c499865278b",
+     "file": "bad.spec.js",
+     "line": 7,
+     "column": 1
+    }
+   ]
+  },
+  {
+   "title": "shop.spec.js",
+   "file": "shop.spec.js",
+   "column": 0,
+   "line": 0,
+   "specs": [],
+   "suites": [
+    {
+     "title": "Магазин",
+     "file": "shop.spec.js",
+     "line": 4,
+     "column": 6,
+     "specs": [
+      {
+       "title": "отвечает (сразу)",
+       "ok": true,
+       "tags": [],
+       "tests": [
+        {
+         "timeout": 30000,
+         "annotations": [],
+         "expectedStatus": "passed",
+         "projectId": "one",
+         "projectName": "one",
+         "results": [
+          {
+           "workerIndex": 1,
+           "parallelIndex": 1,
+           "status": "passed",
+           "duration": 92,
+           "errors": [],
+           "stdout": [],
+           "stderr": [],
+           "retry": 0,
+           "startTime": "2026-12-23T22:15:42.860Z",
+           "annotations": [],
+           "attachments": []
+          }
+         ],
+         "status": "expected"
+        },
+        {
+         "timeout": 30000,
+         "annotations": [],
+         "expectedStatus": "passed",
+         "projectId": "two",
+         "projectName": "two",
+         "results": [
+          {
+           "workerIndex": 3,
+           "parallelIndex": 3,
+           "status": "passed",
+           "duration": 82,
+           "errors": [],
+           "stdout": [],
+           "stderr": [],
+           "retry": 0,
+           "startTime": "2026-12-23T22:15:43.230Z",
+           "annotations": [],
+           "attachments": []
+          }
+         ],
+         "status": "expected"
+        }
+       ],
+       "id": "a63ca64a6f071281070d-d8f02635b0c01a69fa86",
+       "file": "shop.spec.js",
+       "line": 5,
+       "column": 3
+      },
+      {
+       "title": "the tool",
+       "ok": true,
+       "tags": [
+        "slow"
+       ],
+       "tests": [
+        {
+         "timeout": 30000,
+         "annotations": [],
+         "expectedStatus": "passed",
+         "projectId": "one",
+         "projectName": "one",
+         "results": [
+          {
+           "workerIndex": 1,
+           "parallelIndex": 1,
+           "status": "passed",
+           "duration": 5157,
+           "errors": [],
+           "stdout": [],
+           "stderr": [
+            {
+             "text": ""
+            }
+           ],
+           "retry": 0,
+           "startTime": "2026-12-23T22:15:42.995Z",
+           "annotations": [],
+           "attachments": []
+          }
+         ],
+         "status": "expected"
+        },
+        {
+         "timeout": 30000,
+         "annotations": [],
+         "expectedStatus": "passed",
+         "projectId": "two",
+         "projectName": "two",
+         "results": [
+          {
+           "workerIndex": 3,
+           "parallelIndex": 3,
+           "status": "passed",
+           "duration": 5627,
+           "errors": [],
+           "stdout": [],
+           "stderr": [
+            {
+             "text": ""
+            }
+           ],
+           "retry": 0,
+           "startTime": "2026-12-23T22:15:43.362Z",
+           "annotations": [],
+           "attachments": []
+          }
+         ],
+         "status": "expected"
+        }
+       ],
+       "id": "a63ca64a6f071281070d-72067b974d536b9abfb6",
+       "file": "shop.spec.js",
+       "line": 9,
+       "column": 3
+      },
+      {
+       "title": "потом",
+       "ok": true,
+       "tags": [],
+       "tests": [
+        {
+         "timeout": 30000,
+         "annotations": [
+          {
+           "type": "skip",
+           "location": {
+            "file": "@ROOT@\\e2e\\shop.spec.js",
+            "line": 12,
+            "column": 8
+           }
+          }
+         ],
+         "expectedStatus": "skipped",
+         "projectId": "one",
+         "projectName": "one",
+         "results": [
+          {
+           "workerIndex": 1,
+           "parallelIndex": 1,
+           "status": "skipped",
+           "duration": 0,
+           "errors": [],
+           "stdout": [],
+           "stderr": [],
+           "retry": 0,
+           "startTime": "2026-12-23T22:15:48.189Z",
+           "annotations": [
+            {
+             "type": "skip",
+             "location": {
+              "file": "@ROOT@\\e2e\\shop.spec.js",
+              "line": 12,
+              "column": 8
+             }
+            }
+           ],
+           "attachments": []
+          }
+         ],
+         "status": "skipped"
+        },
+        {
+         "timeout": 30000,
+         "annotations": [
+          {
+           "type": "skip",
+           "location": {
+            "file": "@ROOT@\\e2e\\shop.spec.js",
+            "line": 12,
+            "column": 8
+           }
+          }
+         ],
+         "expectedStatus": "skipped",
+         "projectId": "two",
+         "projectName": "two",
+         "results": [
+          {
+           "workerIndex": 3,
+           "parallelIndex": 3,
+           "status": "skipped",
+           "duration": 0,
+           "errors": [],
+           "stdout": [],
+           "stderr": [],
+           "retry": 0,
+           "startTime": "2026-12-23T22:15:49.009Z",
+           "annotations": [
+            {
+             "type": "skip",
+             "location": {
+              "file": "@ROOT@\\e2e\\shop.spec.js",
+              "line": 12,
+              "column": 8
+             }
+            }
+           ],
+           "attachments": []
+          }
+         ],
+         "status": "skipped"
+        }
+       ],
+       "id": "a63ca64a6f071281070d-49549dde46aae09db1e9",
+       "file": "shop.spec.js",
+       "line": 12,
+       "column": 8
+      },
+      {
+       "title": "fails as expected",
+       "ok": true,
+       "tags": [],
+       "tests": [
+        {
+         "timeout": 30000,
+         "annotations": [
+          {
+           "type": "fail",
+           "location": {
+            "file": "@ROOT@\\e2e\\shop.spec.js",
+            "line": 14,
+            "column": 10
+           }
+          }
+         ],
+         "expectedStatus": "failed",
+         "projectId": "one",
+         "projectName": "one",
+         "results": [
+          {
+           "workerIndex": 1,
+           "parallelIndex": 1,
+           "status": "failed",
+           "duration": 3,
+           "error": {
+            "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+            "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at @ROOT@\\e2e\\shop.spec.js:15:15",
+            "location": {
+             "file": "@ROOT@\\e2e\\shop.spec.js",
+             "column": 15,
+             "line": 15
+            },
+            "snippet": " \u001b[90m 13 |\u001b[39m   test(\u001b[32m'fails as expected'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n \u001b[90m 14 |\u001b[39m     test\u001b[33m.\u001b[39mfail()\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 15 |\u001b[39m     expect(\u001b[35m1\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 16 |\u001b[39m   })\n \u001b[90m 17 |\u001b[39m })\n \u001b[90m 18 |\u001b[39m"
+           },
+           "errors": [
+            {
+             "location": {
+              "file": "@ROOT@\\e2e\\shop.spec.js",
+              "column": 15,
+              "line": 15
+             },
+             "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  13 |   test('fails as expected', () => {\n  14 |     test.fail()\n> 15 |     expect(1).toBe(2)\n     |               ^\n  16 |   })\n  17 | })\n  18 |\n    at @ROOT@\\e2e\\shop.spec.js:15:15"
+            }
+           ],
+           "stdout": [],
+           "stderr": [],
+           "retry": 0,
+           "startTime": "2026-12-23T22:15:48.190Z",
+           "annotations": [
+            {
+             "type": "fail",
+             "location": {
+              "file": "@ROOT@\\e2e\\shop.spec.js",
+              "line": 14,
+              "column": 10
+             }
+            }
+           ],
+           "attachments": [
+            {
+             "name": "error-context",
+             "contentType": "text/markdown",
+             "path": "@ROOT@\\out\\pw\\shop-Магазин-fails-as-expected-one\\error-context.md"
+            }
+           ],
+           "errorLocation": {
+            "file": "@ROOT@\\e2e\\shop.spec.js",
+            "column": 15,
+            "line": 15
+           }
+          }
+         ],
+         "status": "expected"
+        },
+        {
+         "timeout": 30000,
+         "annotations": [
+          {
+           "type": "fail",
+           "location": {
+            "file": "@ROOT@\\e2e\\shop.spec.js",
+            "line": 14,
+            "column": 10
+           }
+          }
+         ],
+         "expectedStatus": "failed",
+         "projectId": "two",
+         "projectName": "two",
+         "results": [
+          {
+           "workerIndex": 3,
+           "parallelIndex": 3,
+           "status": "failed",
+           "duration": 2,
+           "error": {
+            "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
+            "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at @ROOT@\\e2e\\shop.spec.js:15:15",
+            "location": {
+             "file": "@ROOT@\\e2e\\shop.spec.js",
+             "column": 15,
+             "line": 15
+            },
+            "snippet": " \u001b[90m 13 |\u001b[39m   test(\u001b[32m'fails as expected'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n \u001b[90m 14 |\u001b[39m     test\u001b[33m.\u001b[39mfail()\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 15 |\u001b[39m     expect(\u001b[35m1\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m2\u001b[39m)\n \u001b[90m    |\u001b[39m               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 16 |\u001b[39m   })\n \u001b[90m 17 |\u001b[39m })\n \u001b[90m 18 |\u001b[39m"
+           },
+           "errors": [
+            {
+             "location": {
+              "file": "@ROOT@\\e2e\\shop.spec.js",
+              "column": 15,
+              "line": 15
+             },
+             "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n  13 |   test('fails as expected', () => {\n  14 |     test.fail()\n> 15 |     expect(1).toBe(2)\n     |               ^\n  16 |   })\n  17 | })\n  18 |\n    at @ROOT@\\e2e\\shop.spec.js:15:15"
+            }
+           ],
+           "stdout": [],
+           "stderr": [],
+           "retry": 0,
+           "startTime": "2026-12-23T22:15:49.010Z",
+           "annotations": [
+            {
+             "type": "fail",
+             "location": {
+              "file": "@ROOT@\\e2e\\shop.spec.js",
+              "line": 14,
+              "column": 10
+             }
+            }
+           ],
+           "attachments": [
+            {
+             "name": "error-context",
+             "contentType": "text/markdown",
+             "path": "@ROOT@\\out\\pw\\shop-Магазин-fails-as-expected-two\\error-context.md"
+            }
+           ],
+           "errorLocation": {
+            "file": "@ROOT@\\e2e\\shop.spec.js",
+            "column": 15,
+            "line": 15
+           }
+          }
+         ],
+         "status": "expected"
+        }
+       ],
+       "id": "a63ca64a6f071281070d-53e161b6cd58b4e83629",
+       "file": "shop.spec.js",
+       "line": 13,
+       "column": 3
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "errors": [],
+ "stats": {
+  "startTime": "2026-12-23T22:15:33.797Z",
+  "duration": 26930.313000000002,
+  "expected": 7,
+  "skipped": 2,
+  "unexpected": 3,
+  "flaky": 0
+ }
+}

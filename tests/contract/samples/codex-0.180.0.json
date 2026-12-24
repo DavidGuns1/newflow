@@ -1,0 +1,125 @@
+[
+ {
+  "payload": {
+   "session_id": "00000000-0000-0000-0000-000000000001",
+   "transcript_path": "C:\\home\\.codex\\sessions\\2026\\12\\24\\rollout-2026-12-24T02-02-37-00000000-0000-0000-0000-000000000001.jsonl",
+   "cwd": "C:\\Мой проект",
+   "hook_event_name": "SessionStart",
+   "model": "gpt-6.1-sol",
+   "permission_mode": "bypassPermissions",
+   "source": "startup"
+  }
+ },
+ {
+  "payload": {
+   "session_id": "00000000-0000-0000-0000-000000000001",
+   "turn_id": "00000000-0000-0000-0000-000000000002",
+   "transcript_path": "C:\\home\\.codex\\sessions\\2026\\12\\24\\rollout-2026-12-24T02-02-37-00000000-0000-0000-0000-000000000001.jsonl",
+   "cwd": "C:\\Мой проект",
+   "hook_event_name": "PostToolUse",
+   "model": "gpt-6.1-sol",
+   "permission_mode": "bypassPermissions",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo привет"
+   },
+   "tool_response": "привет\r\n",
+   "tool_use_id": "exec-00000000-0000-0000-0000-000000000003"
+  },
+  "transcript": {
+   "type": "event_msg",
+   "payload": {
+    "type": "item_completed",
+    "item": {
+     "type": "CommandExecution",
+     "id": "exec-00000000-0000-0000-0000-000000000003",
+     "status": "completed",
+     "aggregated_output": "привет\r\n",
+     "exit_code": 0,
+     "duration": {
+      "secs": 0,
+      "nanos": 465442200
+     }
+    }
+   }
+  }
+ },
+ {
+  "payload": {
+   "session_id": "00000000-0000-0000-0000-000000000001",
+   "turn_id": "00000000-0000-0000-0000-000000000002",
+   "transcript_path": "C:\\home\\.codex\\sessions\\2026\\12\\24\\rollout-2026-12-24T02-02-37-00000000-0000-0000-0000-000000000001.jsonl",
+   "cwd": "C:\\Мой проект",
+   "hook_event_name": "PostToolUse",
+   "model": "gpt-6.1-sol",
+   "permission_mode": "bypassPermissions",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "python -c \"import sys; print('boom'); sys.exit(3)\""
+   },
+   "tool_response": "boom\r\n",
+   "tool_use_id": "exec-00000000-0000-0000-0000-000000000004"
+  },
+  "transcript": {
+   "type": "event_msg",
+   "payload": {
+    "type": "item_completed",
+    "item": {
+     "type": "CommandExecution",
+     "id": "exec-00000000-0000-0000-0000-000000000004",
+     "status": "failed",
+     "aggregated_output": "boom\r\n",
+     "exit_code": 1,
+     "duration": {
+      "secs": 0,
+      "nanos": 169024000
+     }
+    }
+   }
+  }
+ },
+ {
+  "payload": {
+   "session_id": "00000000-0000-0000-0000-000000000001",
+   "turn_id": "00000000-0000-0000-0000-000000000002",
+   "transcript_path": "C:\\home\\.codex\\sessions\\2026\\12\\24\\rollout-2026-12-24T02-02-37-00000000-0000-0000-0000-000000000001.jsonl",
+   "cwd": "C:\\Мой проект",
+   "hook_event_name": "PostToolUse",
+   "model": "gpt-6.1-sol",
+   "permission_mode": "bypassPermissions",
+   "tool_name": "apply_patch",
+   "tool_input": {
+    "command": "*** Begin Patch\n*** Add File: src/новый файл.py\n+n = 1\n*** Update File: src/app.py\n@@ def add(a, b):\n-    return a + b\n+    return b + a\n*** Update File: src/old.py\n*** Move to: src/moved.py\n@@\n x = 1\n-y = 2\n+y = 20\n z = 3\n*** Delete File: src/gone.py\n*** End Patch"
+   },
+   "tool_response": "Exit code: 0\nWall time: 0 seconds\nOutput:\nSuccess. Updated the following files:\nA src/новый файл.py\nM src/app.py\nM src/moved.py\nD src/gone.py\n",
+   "tool_use_id": "exec-00000000-0000-0000-0000-000000000005",
+   "tool_target_is_remote": false
+  }
+ },
+ {
+  "payload": {
+   "session_id": "00000000-0000-0000-0000-000000000001",
+   "turn_id": "00000000-0000-0000-0000-000000000002",
+   "transcript_path": "C:\\home\\.codex\\sessions\\2026\\12\\24\\rollout-2026-12-24T02-02-37-00000000-0000-0000-0000-000000000001.jsonl",
+   "cwd": "C:\\Мой проект",
+   "hook_event_name": "Stop",
+   "model": "gpt-6.1-sol",
+   "permission_mode": "bypassPermissions",
+   "stop_hook_active": false,
+   "last_assistant_message": "Done."
+  }
+ },
+ {
+  "payload": {
+   "session_id": "00000000-0000-0000-0000-000000000001",
+   "turn_id": "00000000-0000-0000-0000-000000000002",
+   "transcript_path": "C:\\home\\.codex\\sessions\\2026\\12\\24\\rollout-2026-12-24T02-02-37-00000000-0000-0000-0000-000000000001.jsonl",
+   "cwd": "C:\\Мой проект",
+   "hook_event_name": "Stop",
+   "model": "gpt-6.1-sol",
+   "permission_mode": "bypassPermissions",
+   "stop_hook_active": true,
+   "last_assistant_message": "Really done."
+  }
+ }
+]

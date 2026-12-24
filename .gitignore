@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage*
+coverage.xml
+node_modules/
+graphify-out/
+# working notes of the agents that build the kit
+.team/
+.claude/
+.superpowers/

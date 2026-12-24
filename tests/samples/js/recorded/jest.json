@@ -1,0 +1,153 @@
+{
+ "numFailedTestSuites": 2,
+ "numFailedTests": 3,
+ "numPassedTestSuites": 0,
+ "numPassedTests": 1,
+ "numPendingTestSuites": 0,
+ "numPendingTests": 0,
+ "numRuntimeErrorTestSuites": 1,
+ "numTodoTests": 1,
+ "numTotalTestSuites": 2,
+ "numTotalTests": 5,
+ "startTime": 1798064098697,
+ "success": false,
+ "testResults": [
+  {
+   "assertionResults": [
+    {
+     "ancestorTitles": [
+      "Корзина"
+     ],
+     "duration": 5,
+     "failing": false,
+     "failureDetails": [
+      {
+       "matcherResult": {
+        "actual": 0,
+        "expected": 1,
+        "message": "expect(received).toBe(expected) // Object.is equality\n\nExpected: 1\nReceived: 0",
+        "name": "toBe",
+        "pass": false
+       }
+      }
+     ],
+     "failureMessages": [
+      "Error: expect(received).toBe(expected) // Object.is equality\n\nExpected: 1\nReceived: 0\n    at Object.toBe (@ROOT@\\tests\\bad\\bad.test.js:5:23)\n    at Promise.finally.completed (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:1834:28)\n    at new Promise (<anonymous>)\n    at callAsyncCircusFn (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:1774:10)\n    at _callCircusTest (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:1167:40)\n    at _runTestInContext (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:1103:3)\n    at runTestWithContext (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:996:5)\n    at _runTestsForDescribeBlockOnce (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:1008:11)\n    at _runTestsForDescribeBlock (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:824:5)\n    at _runTestsForDescribeBlockOnce (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:1003:11)\n    at _runTestsForDescribeBlock (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:824:5)\n    at run (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:789:3)\n    at runAndTransformResultsToJestFormat (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:2300:21)\n    at jestAdapter (@ROOT@\\node_modules\\jest-circus\\build\\runner.js:111:19)\n    at runTestInternal (@ROOT@\\node_modules\\jest-runner\\build\\index.js:247:16)\n    at runTest (@ROOT@\\node_modules\\jest-runner\\build\\index.js:315:7)"
+     ],
+     "fullName": "Корзина падает",
+     "invocations": 1,
+     "location": null,
+     "numPassingAsserts": 0,
+     "retryMessages": [],
+     "retryReasons": [],
+     "status": "failed",
+     "title": "падает",
+     "startAt": 1798064110929
+    },
+    {
+     "ancestorTitles": [
+      "Корзина"
+     ],
+     "duration": null,
+     "failing": false,
+     "failureDetails": [],
+     "failureMessages": [],
+     "fullName": "Корзина когда-нибудь",
+     "invocations": 1,
+     "location": null,
+     "numPassingAsserts": 0,
+     "retryMessages": [],
+     "retryReasons": [],
+     "status": "todo",
+     "title": "когда-нибудь",
+     "startAt": 1798064110977
+    },
+    {
+     "ancestorTitles": [
+      "Корзина"
+     ],
+     "duration": 1,
+     "failing": false,
+     "failureDetails": [],
+     "failureMessages": [],
+     "fullName": "Корзина номер 1",
+     "invocations": 1,
+     "location": null,
+     "numPassingAsserts": 1,
+     "retryMessages": [],
+     "retryReasons": [],
+     "status": "passed",
+     "title": "номер 1",
+     "startAt": 1798064110977
+    },
+    {
+     "ancestorTitles": [
+      "Корзина"
+     ],
+     "duration": 0,
+     "failing": false,
+     "failureDetails": [
+      {
+       "matcherResult": {
+        "actual": 2,
+        "expected": 1,
+        "message": "expect(received).toBe(expected) // Object.is equality\n\nExpected: 1\nReceived: 2",
+        "name": "toBe",
+        "pass": false
+       }
+      }
+     ],
+     "failureMessages": [
+      "Error: expect(received).toBe(expected) // Object.is equality\n\nExpected: 1\nReceived: 2\n    at toBe (@ROOT@\\tests\\bad\\bad.test.js:8:62)\n    at Object.<anonymous> (@ROOT@\\node_modules\\jest-each\\build\\index.js:80:140)\n    at Promise.finally.completed (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:1834:28)\n    at new Promise (<anonymous>)\n    at callAsyncCircusFn (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:1774:10)\n    at _callCircusTest (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:1167:40)\n    at _runTestInContext (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:1103:3)\n    at runTestWithContext (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:996:5)\n    at _runTestsForDescribeBlockOnce (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:1008:11)\n    at _runTestsForDescribeBlock (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:824:5)\n    at _runTestsForDescribeBlockOnce (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:1003:11)\n    at _runTestsForDescribeBlock (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:824:5)\n    at run (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:789:3)\n    at runAndTransformResultsToJestFormat (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:2300:21)\n    at jestAdapter (@ROOT@\\node_modules\\jest-circus\\build\\runner.js:111:19)\n    at runTestInternal (@ROOT@\\node_modules\\jest-runner\\build\\index.js:247:16)\n    at runTest (@ROOT@\\node_modules\\jest-runner\\build\\index.js:315:7)"
+     ],
+     "fullName": "Корзина номер 2",
+     "invocations": 1,
+     "location": null,
+     "numPassingAsserts": 0,
+     "retryMessages": [],
+     "retryReasons": [],
+     "status": "failed",
+     "title": "номер 2",
+     "startAt": 1798064110978
+    },
+    {
+     "ancestorTitles": [],
+     "duration": 0,
+     "failing": false,
+     "failureDetails": [
+      {}
+     ],
+     "failureMessages": [
+      "RangeError: скидка больше цены\n    at discount (@ROOT@\\src\\cart.js:16:11)\n    at Object.discount (@ROOT@\\tests\\bad\\bad.test.js:11:3)\n    at Promise.finally.completed (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:1834:28)\n    at new Promise (<anonymous>)\n    at callAsyncCircusFn (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:1774:10)\n    at _callCircusTest (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:1167:40)\n    at _runTestInContext (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:1103:3)\n    at runTestWithContext (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:996:5)\n    at _runTestsForDescribeBlockOnce (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:1008:11)\n    at _runTestsForDescribeBlock (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:824:5)\n    at run (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:789:3)\n    at runAndTransformResultsToJestFormat (@ROOT@\\node_modules\\jest-circus\\build\\jestAdapterInit.js:2300:21)\n    at jestAdapter (@ROOT@\\node_modules\\jest-circus\\build\\runner.js:111:19)\n    at runTestInternal (@ROOT@\\node_modules\\jest-runner\\build\\index.js:247:16)\n    at runTest (@ROOT@\\node_modules\\jest-runner\\build\\index.js:315:7)"
+     ],
+     "fullName": "throws",
+     "invocations": 1,
+     "location": null,
+     "numPassingAsserts": 0,
+     "retryMessages": [],
+     "retryReasons": [],
+     "status": "failed",
+     "title": "throws",
+     "startAt": 1798064110979
+    }
+   ],
+   "endTime": 1798064111039,
+   "message": "  ● Корзина › падает\n\n    expect(received).toBe(expected) // Object.is equality\n\n    Expected: 1\n    Received: 0\n\n    \u001b[0m \u001b[90m 3 |\u001b[39m describe(\u001b[32m'Корзина'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n     \u001b[90m 4 |\u001b[39m   it(\u001b[32m'падает'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n    \u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 5 |\u001b[39m     expect(total([]))\u001b[33m.\u001b[39mtoBe(\u001b[35m1\u001b[39m)\n     \u001b[90m   |\u001b[39m                       \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n     \u001b[90m 6 |\u001b[39m   })\n     \u001b[90m 7 |\u001b[39m   it\u001b[33m.\u001b[39mtodo(\u001b[32m'когда-нибудь'\u001b[39m)\n     \u001b[90m 8 |\u001b[39m   it\u001b[33m.\u001b[39meach([[\u001b[35m1\u001b[39m]\u001b[33m,\u001b[39m [\u001b[35m2\u001b[39m]])(\u001b[32m'номер %i'\u001b[39m\u001b[33m,\u001b[39m (number) \u001b[33m=>\u001b[39m expect(number)\u001b[33m.\u001b[39mtoBe(\u001b[35m1\u001b[39m))\u001b[0m\n\n      at Object.toBe (tests/bad/bad.test.js:5:23)\n\n  ● Корзина › номер 2\n\n    expect(received).toBe(expected) // Object.is equality\n\n    Expected: 1\n    Received: 2\n\n    \u001b[0m \u001b[90m  6 |\u001b[39m   })\n     \u001b[90m  7 |\u001b[39m   it\u001b[33m.\u001b[39mtodo(\u001b[32m'когда-нибудь'\u001b[39m)\n    \u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m  8 |\u001b[39m   it\u001b[33m.\u001b[39meach([[\u001b[35m1\u001b[39m]\u001b[33m,\u001b[39m [\u001b[35m2\u001b[39m]])(\u001b[32m'номер %i'\u001b[39m\u001b[33m,\u001b[39m (number) \u001b[33m=>\u001b[39m expect(number)\u001b[33m.\u001b[39mtoBe(\u001b[35m1\u001b[39m))\n     \u001b[90m    |\u001b[39m                                                              \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n     \u001b[90m  9 |\u001b[39m })\n     \u001b[90m 10 |\u001b[39m test(\u001b[32m'throws'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n     \u001b[90m 11 |\u001b[39m   discount(\u001b[35m1\u001b[39m\u001b[33m,\u001b[39m \u001b[35m101\u001b[39m)\u001b[0m\n\n      at toBe (tests/bad/bad.test.js:8:62)\n\n  ● throws\n\n    RangeError: скидка больше цены\n\n    \u001b[0m \u001b[90m 14 |\u001b[39m \u001b[36mconst\u001b[39m discount \u001b[33m=\u001b[39m (sum\u001b[33m,\u001b[39m percent) \u001b[33m=>\u001b[39m {\n     \u001b[90m 15 |\u001b[39m   \u001b[36mif\u001b[39m (percent \u001b[33m>\u001b[39m \u001b[35m100\u001b[39m) {\n    \u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 16 |\u001b[39m     \u001b[36mthrow\u001b[39m \u001b[36mnew\u001b[39m \u001b[33mRangeError\u001b[39m(\u001b[32m'скидка больше цены'\u001b[39m)\n     \u001b[90m    |\u001b[39m           \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n     \u001b[90m 17 |\u001b[39m   }\n     \u001b[90m 18 |\u001b[39m   \u001b[36mreturn\u001b[39m \u001b[33mMath\u001b[39m\u001b[33m.\u001b[39mround(\n     \u001b[90m 19 |\u001b[39m     sum \u001b[33m*\u001b[39m\u001b[0m\n\n      at discount (src/cart.js:16:11)\n      at Object.discount (tests/bad/bad.test.js:11:3)\n",
+   "name": "@ROOT@\\tests\\bad\\bad.test.js",
+   "startTime": 1798064101769,
+   "status": "failed",
+   "summary": ""
+  },
+  {
+   "assertionResults": [],
+   "coverage": {},
+   "endTime": 1798064112531,
+   "message": "  ● Test suite failed to run\n\n    Jest encountered an unexpected token\n\n    Jest failed to parse a file. This happens e.g. when your code or its dependencies use non-standard JavaScript syntax, or when Jest is not configured to support such syntax.\n\n    Out of the box Jest supports Babel, which will be used to transform your files into valid JS based on your Babel configuration.\n\n    By default \"node_modules\" folder is ignored by transformers.\n\n    Here's what you can do:\n     • If you are trying to use TypeScript, see https://jestjs.io/docs/getting-started#using-typescript\n     • To have some of your \"node_modules\" files transformed, you can specify a custom \"transformIgnorePatterns\" in your config.\n     • If you need a custom transformation, specify a \"transform\" option in your config.\n     • If you simply want to mock your non-JS modules (e.g. binary assets) you can stub them out with the \"moduleNameMapper\" config option.\n\n    You'll find more details and examples of these config options in the docs:\n    https://jestjs.io/docs/configuration\n    For information about custom transformations, see:\n    https://jestjs.io/docs/code-transformation\n\n    Details:\n\n    SyntaxError: @ROOT@\\tests\\bad\\broken.test.js: Unexpected token (2:0)\n\n    \u001b[0m \u001b[90m 1 |\u001b[39m test(\u001b[32m'a'\u001b[39m\u001b[33m,\u001b[39m () \u001b[33m=>\u001b[39m {\n    \u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 2 |\u001b[39m\n     \u001b[90m   |\u001b[39m \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\u001b[0m\n\n      at constructor (../../probe/node_modules/@babel/parser/src/parse-error.ts:96:45)\n      at Parser.toParseError [as raise] (../../probe/node_modules/@babel/parser/src/tokenizer/index.ts:1564:19)\n      at Parser.raise [as unexpected] (../../probe/node_modules/@babel/parser/src/tokenizer/index.ts:1604:16)\n      at Parser.unexpected [as parseExprAtom] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:1461:22)\n      at Parser.parseExprAtom [as parseExprSubscripts] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:807:23)\n      at Parser.parseExprSubscripts [as parseUpdate] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:786:21)\n      at Parser.parseUpdate [as parseMaybeUnary] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:748:23)\n      at Parser.parseMaybeUnary [as parseMaybeUnaryOrPrivate] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:437:14)\n      at Parser.parseMaybeUnaryOrPrivate [as parseExprOps] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:449:23)\n      at Parser.parseExprOps [as parseMaybeConditional] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:404:23)\n      at Parser.parseMaybeConditional [as parseMaybeAssign] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:310:21)\n      at Parser.parseMaybeAssign [as parseExpressionBase] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:228:23)\n      at parseExpressionBase (../../probe/node_modules/@babel/parser/src/parser/expression.ts:219:39)\n      at Parser.callback [as allowInAnd] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:3311:16)\n      at Parser.allowInAnd [as parseExpression] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:219:17)\n      at Parser.parseExpression [as parseStatementContent] (../../probe/node_modules/@babel/parser/src/parser/statement.ts:737:23)\n      at Parser.parseStatementContent [as parseStatementLike] (../../probe/node_modules/@babel/parser/src/parser/statement.ts:522:17)\n      at Parser.parseStatementLike [as parseStatementListItem] (../../probe/node_modules/@babel/parser/src/parser/statement.ts:471:17)\n      at Parser.parseStatementListItem [as parseBlockOrModuleBlockBody] (../../probe/node_modules/@babel/parser/src/parser/statement.ts:1507:16)\n      at Parser.parseBlockOrModuleBlockBody [as parseBlockBody] (../../probe/node_modules/@babel/parser/src/parser/statement.ts:1480:10)\n      at Parser.parseBlockBody [as parseBlock] (../../probe/node_modules/@babel/parser/src/parser/statement.ts:1448:10)\n      at Parser.parseBlock [as parseFunctionBody] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:2726:24)\n      at Parser.parseFunctionBody [as parseArrowExpression] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:2664:10)\n      at Parser.parseArrowExpression [as parseParenAndDistinguishExpression] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:1952:12)\n      at Parser.parseParenAndDistinguishExpression [as parseExprAtom] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:1270:21)\n      at Parser.parseExprAtom [as parseExprSubscripts] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:807:23)\n      at Parser.parseExprSubscripts [as parseUpdate] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:786:21)\n      at Parser.parseUpdate [as parseMaybeUnary] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:748:23)\n      at Parser.parseMaybeUnary [as parseMaybeUnaryOrPrivate] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:437:14)\n      at Parser.parseMaybeUnaryOrPrivate [as parseExprOps] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:449:23)\n      at Parser.parseExprOps [as parseMaybeConditional] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:404:23)\n      at Parser.parseMaybeConditional [as parseMaybeAssign] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:310:21)\n      at parseMaybeAssign (../../probe/node_modules/@babel/parser/src/parser/expression.ts:259:12)\n      at Parser.callback [as allowInAnd] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:3316:12)\n      at Parser.allowInAnd [as parseMaybeAssignAllowIn] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:258:17)\n      at Parser.parseMaybeAssignAllowIn [as parseMaybeAssignAllowInOrVoidPattern] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:3436:17)\n      at Parser.parseMaybeAssignAllowInOrVoidPattern [as parseExprListItem] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:2898:18)\n      at Parser.parseExprListItem [as parseCallExpressionArguments] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:1130:24)\n      at Parser.parseCallExpressionArguments [as parseCoverCallAndAsyncArrowHead] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:1011:29)\n      at Parser.parseCoverCallAndAsyncArrowHead [as parseSubscript] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:887:19)\n      at Parser.parseSubscript [as parseSubscripts] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:846:19)\n      at Parser.parseSubscripts [as parseExprSubscripts] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:813:17)\n      at Parser.parseExprSubscripts [as parseUpdate] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:786:21)\n      at Parser.parseUpdate [as parseMaybeUnary] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:748:23)\n      at Parser.parseMaybeUnary [as parseMaybeUnaryOrPrivate] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:437:14)\n      at Parser.parseMaybeUnaryOrPrivate [as parseExprOps] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:449:23)\n      at Parser.parseExprOps [as parseMaybeConditional] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:404:23)\n      at Parser.parseMaybeConditional [as parseMaybeAssign] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:310:21)\n      at Parser.parseMaybeAssign [as parseExpressionBase] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:228:23)\n      at parseExpressionBase (../../probe/node_modules/@babel/parser/src/parser/expression.ts:219:39)\n      at Parser.callback [as allowInAnd] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:3311:16)\n      at Parser.allowInAnd [as parseExpression] (../../probe/node_modules/@babel/parser/src/parser/expression.ts:219:17)\n      at Parser.parseExpression [as parseStatementContent] (../../probe/node_modules/@babel/parser/src/parser/statement.ts:737:23)\n      at Parser.parseStatementContent [as parseStatementLike] (../../probe/node_modules/@babel/parser/src/parser/statement.ts:522:17)\n      at Parser.parseStatementLike [as parseModuleItem] (../../probe/node_modules/@babel/parser/src/parser/statement.ts:459:17)\n      at Parser.parseModuleItem [as parseBlockOrModuleBlockBody] (../../probe/node_modules/@babel/parser/src/parser/statement.ts:1506:16)\n      at Parser.parseBlockOrModuleBlockBody [as parseBlockBody] (../../probe/node_modules/@babel/parser/src/parser/statement.ts:1480:10)\n      at Parser.parseBlockBody [as parseProgram] (../../probe/node_modules/@babel/parser/src/parser/statement.ts:241:10)\n      at Parser.parseProgram [as parseTopLevel] (../../probe/node_modules/@babel/parser/src/parser/statement.ts:215:25)\n      at Parser.parseTopLevel [as parse] (../../probe/node_modules/@babel/parser/src/parser/index.ts:83:25)\n      at parse (../../probe/node_modules/@babel/parser/src/index.ts:86:38)\n      at parser (../../probe/node_modules/@babel/core/src/parser/index.ts:29:19)\n          at parser.next (<anonymous>)\n      at normalizeFile (../../probe/node_modules/@babel/core/src/transformation/normalize-file.ts:49:24)\n          at normalizeFile.next (<anonymous>)\n      at run (../../probe/node_modules/@babel/core/src/transformation/index.ts:41:36)\n          at run.next (<anonymous>)\n      at transform (../../probe/node_modules/@babel/core/src/transform.ts:29:20)\n          at transform.next (<anonymous>)\n      at evaluateSync (../../probe/node_modules/gensync/index.js:251:28)\n      at sync (../../probe/node_modules/gensync/index.js:89:14)\n      at fn (../../probe/node_modules/@babel/core/src/errors/rewrite-stack-trace.ts:99:14)\n      at transformSync (../../probe/node_modules/@babel/core/src/transform.ts:66:52)\n",
+   "name": "@ROOT@\\tests\\bad\\broken.test.js",
+   "startTime": 1798064112531,
+   "status": "failed",
+   "summary": ""
+  }
+ ],
+ "wasInterrupted": false
+}

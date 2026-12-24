@@ -1,0 +1,100 @@
+{
+ "numTotalTestSuites": 3,
+ "numPassedTestSuites": 0,
+ "numFailedTestSuites": 3,
+ "numPendingTestSuites": 0,
+ "numTotalTests": 5,
+ "numPassedTests": 1,
+ "numFailedTests": 3,
+ "numPendingTests": 0,
+ "numTodoTests": 1,
+ "startTime": 1798064043641,
+ "success": false,
+ "testResults": [
+  {
+   "assertionResults": [
+    {
+     "ancestorTitles": [
+      "Корзина"
+     ],
+     "fullName": "Корзина падает",
+     "status": "failed",
+     "title": "падает",
+     "duration": 5.254199999999997,
+     "failureMessages": [
+      "AssertionError: expected +0 to be 1 // Object.is equality\n    at @ROOT@/tests/bad/bad.test.ts:6:23\n    at file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35\n    at file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:26\n    at file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3402:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3397:10)\n    at file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3381:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3339:10)\n    at file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3989:64"
+     ],
+     "meta": {},
+     "tags": [],
+     "benchmarks": []
+    },
+    {
+     "ancestorTitles": [
+      "Корзина"
+     ],
+     "fullName": "Корзина когда-нибудь",
+     "status": "todo",
+     "title": "когда-нибудь",
+     "failureMessages": [],
+     "meta": {},
+     "tags": [],
+     "benchmarks": []
+    },
+    {
+     "ancestorTitles": [
+      "Корзина"
+     ],
+     "fullName": "Корзина номер 1",
+     "status": "passed",
+     "title": "номер 1",
+     "duration": 0.28710000000000946,
+     "failureMessages": [],
+     "meta": {},
+     "tags": [],
+     "benchmarks": []
+    },
+    {
+     "ancestorTitles": [
+      "Корзина"
+     ],
+     "fullName": "Корзина номер 2",
+     "status": "failed",
+     "title": "номер 2",
+     "duration": 0.5741999999999905,
+     "failureMessages": [
+      "AssertionError: expected 2 to be 1 // Object.is equality\n    at @ROOT@/tests/bad/bad.test.ts:9:62\n    at file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2948:79\n    at file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35\n    at file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:26\n    at file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3402:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3397:10)\n    at file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3381:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3339:10)"
+     ],
+     "meta": {},
+     "tags": [],
+     "benchmarks": []
+    },
+    {
+     "ancestorTitles": [],
+     "fullName": "throws",
+     "status": "failed",
+     "title": "throws",
+     "duration": 0.601300000000009,
+     "failureMessages": [
+      "RangeError: скидка больше цены\n    at discount (@ROOT@/src/cart.ts:16:11)\n    at @ROOT@/tests/bad/bad.test.ts:12:3\n    at file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35\n    at file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:26\n    at file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3402:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3397:10)\n    at file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3381:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///@ROOT@/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3339:10)"
+     ],
+     "meta": {},
+     "tags": [],
+     "benchmarks": []
+    }
+   ],
+   "startTime": 1798064043989,
+   "endTime": 1798064043996.6013,
+   "status": "failed",
+   "message": "",
+   "name": "@ROOT@/tests/bad/bad.test.ts"
+  },
+  {
+   "assertionResults": [],
+   "startTime": 1798064043641,
+   "endTime": 1798064043641,
+   "status": "failed",
+   "message": "Transform failed with 1 error:\n\n[PARSE_ERROR] Expected `}` but found `EOF`\n   ╭─[ tests/bad/broken.test.ts:2:19 ]\n   │\n 2 │ test('a', () => {\n   │                 ┬ │ \n   │                 ╰─── Opened here\n   │                   │ \n   │                   ╰─ `}` expected\n───╯\n",
+   "name": "@ROOT@/tests/bad/broken.test.ts"
+  }
+ ]
+}

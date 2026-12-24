@@ -1,0 +1,134 @@
+{
+ "config": {
+  "argv": [
+   "C:\\Program Files\\nodejs\\node.exe",
+   "@ROOT@\\node_modules\\@playwright\\test\\cli.js",
+   "test",
+   "--reporter=json",
+   "--output=@ROOT@\\out\\pw"
+  ],
+  "configFile": "@ROOT@\\playwright.config.js",
+  "rootDir": "@ROOT@/e2e",
+  "failOnFlakyTests": false,
+  "forbidOnly": false,
+  "fullyParallel": false,
+  "globalSetup": null,
+  "globalTeardown": null,
+  "globalTimeout": 0,
+  "grep": {},
+  "grepInvert": null,
+  "maxFailures": 0,
+  "metadata": {},
+  "preserveOutput": "always",
+  "projects": [
+   {
+    "outputDir": "@ROOT@/out/pw",
+    "repeatEach": 1,
+    "retries": 0,
+    "metadata": {},
+    "id": "one",
+    "name": "one",
+    "testDir": "@ROOT@/e2e",
+    "testIgnore": [],
+    "testMatch": [
+     "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+    ],
+    "timeout": 30000
+   },
+   {
+    "outputDir": "@ROOT@/out/pw",
+    "repeatEach": 1,
+    "retries": 0,
+    "metadata": {},
+    "id": "two",
+    "name": "two",
+    "testDir": "@ROOT@/e2e",
+    "testIgnore": [],
+    "testMatch": [
+     "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+    ],
+    "timeout": 30000
+   }
+  ],
+  "filteredProjects": [
+   {
+    "grep": {},
+    "grepInvert": null,
+    "outputDir": "@ROOT@\\out\\pw",
+    "repeatEach": 1,
+    "retries": 0,
+    "metadata": {},
+    "name": "one",
+    "testDir": "@ROOT@\\e2e",
+    "snapshotDir": "@ROOT@\\e2e",
+    "testIgnore": [],
+    "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+    "timeout": 30000,
+    "use": {
+     "baseURL": "http://127.0.0.1:41874"
+    },
+    "dependencies": [],
+    "ignoreSnapshots": false,
+    "webServer": [],
+    "__projectId": "one"
+   },
+   {
+    "grep": {},
+    "grepInvert": null,
+    "outputDir": "@ROOT@\\out\\pw",
+    "repeatEach": 1,
+    "retries": 0,
+    "metadata": {},
+    "name": "two",
+    "testDir": "@ROOT@\\e2e",
+    "snapshotDir": "@ROOT@\\e2e",
+    "testIgnore": [],
+    "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+    "timeout": 30000,
+    "use": {
+     "baseURL": "http://127.0.0.1:41874"
+    },
+    "dependencies": [],
+    "ignoreSnapshots": false,
+    "webServer": [],
+    "__projectId": "two"
+   }
+  ],
+  "quiet": false,
+  "reporter": [
+   [
+    "json"
+   ]
+  ],
+  "reportSlowTests": {
+   "max": 5,
+   "threshold": 300000
+  },
+  "shard": null,
+  "tags": [],
+  "updateSnapshots": "default",
+  "updateSourceMethod": "patch",
+  "version": "1.66.1",
+  "workers": 8,
+  "webServer": {
+   "command": "node src/server.js 41874",
+   "url": "http://127.0.0.1:41874",
+   "reuseExistingServer": false
+  }
+ },
+ "suites": [],
+ "errors": [
+  {
+   "message": "Error: Process from config.webServer was not able to start. Exit code: 1",
+   "stack": "Error: Process from config.webServer was not able to start. Exit code: 1"
+  }
+ ],
+ "stats": {
+  "startTime": "2026-12-23T22:17:08.595Z",
+  "duration": 3434.0409999999993,
+  "expected": 0,
+  "skipped": 0,
+  "unexpected": 0,
+  "flaky": 0
+ }
+}

@@ -1,0 +1,548 @@
+{
+ "small": [
+  {
+   "en": "payment button no response mobile tap click handler disabled",
+   "ru": "оплатить кнопка ничего не происходит телефон тыкаю реакции"
+  },
+  {
+   "en": "mobile button not responding touch click event tap",
+   "ru": "кнопка мертвая мобильный телефон не нажимается тап"
+  },
+  {
+   "en": "bot duplicate replies same message twice handler registered twice",
+   "ru": "бот два одинаковых ответа дубли телеграм повтор"
+  },
+  {
+   "en": "telegram bot 409 conflict getUpdates polling two instances webhook",
+   "ru": "телеграм бот два одинаковых конфликт polling запущен дважды"
+  },
+  {
+   "en": "timezone wrong time offset UTC order time displayed hours",
+   "ru": "часовой пояс время заказа сдвиг утc"
+  },
+  {
+   "en": "order time wrong timezone offset displayed admin UTC",
+   "ru": "время заказа админка сдвиг часовой пояс неверно"
+  },
+  {
+   "en": "production database not migrated deploy migration not applied",
+   "ru": "выкатил на прод база не обновилась миграция тестовая"
+  },
+  {
+   "en": "prisma migration failed NOT NULL null values column constraint",
+   "ru": "миграция база нулевые значения колонка упала"
+  },
+  {
+   "en": "build passes deploy fails hosting error site not published config",
+   "ru": "деплой сборка хостинг ошибка сайт не выкладывается красный"
+  },
+  {
+   "en": "module not found import path case sensitive build failed webpack",
+   "ru": "сборка падает модуль не найден путь компонент импорт"
+  },
+  {
+   "en": "users logged out after deploy session token secret restart",
+   "ru": "выкидывает из аккаунтов после обновления сессия сбрасывается"
+  },
+  {
+   "en": "users asked to log in again after deploy session cookie",
+   "ru": "после деплоя заново входить сессия вход пользователи"
+  },
+  {
+   "en": "server crashes after hours memory leak process restart uptime",
+   "ru": "сервер вырубается сам часов поработает перезапускать память"
+  },
+  {
+   "en": "JavaScript heap out of memory FATAL ERROR node memory limit",
+   "ru": "память нехватка node куча переполнение падает"
+  },
+  {
+   "en": "subdomain data not loading main domain works CORS cookie",
+   "ru": "поддомен данные не грузятся основной сайт домен"
+  },
+  {
+   "en": "CORS blocked Access-Control-Allow-Origin fetch preflight header",
+   "ru": "cors блокирует запрос заголовок доступ домен api"
+  },
+  {
+   "en": "duplicate charge payment charged twice webhook retry idempotency",
+   "ru": "двойное списание два раза деньги заказ клиент"
+  },
+  {
+   "en": "double charge duplicate payment card twice idempotency",
+   "ru": "двойное списание деньги с карты дважды платеж"
+  },
+  {
+   "en": "flaky test random failure CI intermittent timing",
+   "ru": "тест то проходит то падает случайно нестабильный гитхаб"
+  },
+  {
+   "en": "flaky red status random restart check intermittent",
+   "ru": "красный крестик зеленый рандом перезапустил проверка статус"
+  },
+  {
+   "en": "Windows script crash Russian text UnicodeEncodeError cp1252 utf-8 encoding",
+   "ru": "русские буквы кириллица кодировка виндовс скрипт падает вылетает"
+  },
+  {
+   "en": "UnicodeEncodeError charmap codec cp1252 Windows console encoding print Cyrillic",
+   "ru": "кодировка кириллица русский текст виндовс консоль знаки вопроса вылетает юникод"
+  },
+  {
+   "en": "images slow loading large unoptimized no cache lazy",
+   "ru": "картинки фото медленно грузятся долго тяжелые"
+  },
+  {
+   "en": "images load piecemeal progressive layout jitter lazy loading",
+   "ru": "картинки по кусочку ползут каталог грузятся частями"
+  },
+  {
+   "en": "password reset email spam folder SPF DKIM DMARC deliverability",
+   "ru": "письмо восстановление пароля спам почта улетает"
+  },
+  {
+   "en": "password reset email spam folder not received",
+   "ru": "забыли пароль письмо нежелательные спам не пришло"
+  },
+  {
+   "en": "search case sensitive uppercase lowercase ILIKE collation",
+   "ru": "поиск регистр заглавная строчная не находит"
+  },
+  {
+   "en": "search case sensitive Cyrillic uppercase lowercase empty results",
+   "ru": "поиск регистр заглавные буквы пусто кириллица не находит"
+  },
+  {
+   "en": "layout shift page jumps while loading misclick buttons CLS",
+   "ru": "страница прыгает грузится мимо кнопок промахиваюсь"
+  },
+  {
+   "en": "layout shift page jumps content moves while loading CLS",
+   "ru": "дергается сьезжает вниз страница прыгает загрузка"
+  },
+  {
+   "en": "large video upload fails size limit timeout small files ok",
+   "ru": "тяжелый ролик ошибка загрузка большой файл"
+  },
+  {
+   "en": "413 Request Entity Too Large nginx client_max_body_size upload big file",
+   "ru": "большой файл видео загрузка размер лимит нджинкс слишком большой"
+  },
+  {
+   "en": "old version still cached browser cache not refreshed",
+   "ru": "обновил сайт у людей старый кэш"
+  },
+  {
+   "en": "old version cached browser CDN stale deploy cache invalidation",
+   "ru": "прошлая версия кэш старый сайт обновил друг видит"
+  },
+  {
+   "en": "site down under load evening traffic spike capacity limits",
+   "ru": "вечером толпа сайт лег нагрузка падает трафик"
+  },
+  {
+   "en": "too many clients connection pool exhausted postgres max connections",
+   "ru": "слишком много клиентов соединения база пул лимит"
+  },
+  {
+   "en": "cart price mismatch product card price rounding stale",
+   "ru": "цена корзина не совпадает карточка копейки сумма"
+  },
+  {
+   "en": "total rounding float decimal price sum wrong floating point",
+   "ru": "итого сумма не сходится округление копейки лишнее"
+  },
+  {
+   "en": "regular user access admin panel missing authorization role check",
+   "ru": "обычный юзер админка доступ права роль чужой"
+  },
+  {
+   "en": "access control missing permission check admin panel without rights",
+   "ru": "без прав панель управления открылась доступ аккаунт"
+  },
+  {
+   "en": "daily report not sent scheduled job failed email",
+   "ru": "отчет не пришел сегодня рассылка сводка"
+  },
+  {
+   "en": "daily report cron job not running scheduled task missing",
+   "ru": "ежедневная сводка отчет не пришел расписание крон"
+  },
+  {
+   "en": "app crashes on launch android old device closes immediately",
+   "ru": "прила закрывается сразу старый самсунг открываю вылетает"
+  },
+  {
+   "en": "NoSuchMethodError Android old version API level crash desugaring",
+   "ru": "андроид приложение вылетает старый телефон самсунг версия android"
+  },
+  {
+   "en": "dark theme white dialog white text unreadable contrast CSS color",
+   "ru": "темная тема белый текст контраст окно нечитаемо"
+  },
+  {
+   "en": "dark mode dialog text invisible contrast color modal",
+   "ru": "ночной режим темная тема текст не видно окно удаления"
+  },
+  {
+   "en": "leading zeros stripped Excel import article numbers text format",
+   "ru": "нули в начале пропали эксель артикул загрузка"
+  },
+  {
+   "en": "leading zeros lost excel import CSV number conversion",
+   "ru": "ведущие нули теряются эксель код артикул"
+  },
+  {
+   "en": "docker container cannot connect database localhost network host env",
+   "ru": "докер база не видит подключение контейнер сеть"
+  },
+  {
+   "en": "ECONNREFUSED database port localhost IPv6 docker connection refused",
+   "ru": "база не подключается контейнер порт отказ соединения"
+  },
+  {
+   "en": "lost update concurrent edits overwritten changes disappear card",
+   "ru": "правили вместе изменения пропали перезапись коллега карточка"
+  },
+  {
+   "en": "concurrent edit lost update overwritten simultaneous save conflict",
+   "ru": "одновременно два менеджера перезапись потеря данных конфликт сохранение"
+  },
+  {
+   "en": "order list slow lag query index N+1",
+   "ru": "список заказов тормозит медленно раньше летал"
+  },
+  {
+   "en": "slow page thousands of rows no pagination query index",
+   "ru": "заказов тыщи страница минуту открывается тормозит"
+  },
+  {
+   "en": "push notifications sent at night quiet hours timezone scheduling",
+   "ru": "уведомления ночью пуш приходят люди ругаются"
+  },
+  {
+   "en": "push notification at night quiet hours timezone user wakeup",
+   "ru": "пуш в 4 утра разбудил ночью уведомление время"
+  },
+  {
+   "en": "secret key committed github leaked rotate revoke history",
+   "ru": "секретный ключ гитхаб залил утечка пароль токен"
+  },
+  {
+   "en": "token exposed public repository leaked secret rotate",
+   "ru": "токен в открытом коде торчит утечка письмо ключ"
+  },
+  {
+   "en": "mobile keyboard covers input field chat viewport resize",
+   "ru": "клавиатура закрывает поле ввода чат телефон клава"
+  },
+  {
+   "en": "mobile input bar hidden keyboard overlap chat safe area",
+   "ru": "строчка внизу спряталась печатать телефон клавиатура поле"
+  }
+ ],
+ "medium": [
+  {
+   "en": "mobile pay button tap does nothing click not firing overlay touch",
+   "ru": "телефон кнопка оплаты не нажимается тап клик не реагирует мобильный перекрыта"
+  },
+  {
+   "en": "mobile buy button dead unclickable overlay z-index touch desktop works",
+   "ru": "мобила кнопка купить не работает не кликается нажатие телефон перекрывает слой"
+  },
+  {
+   "en": "telegram bot duplicate replies sends twice two instances webhook update retry",
+   "ru": "бот дважды отвечает дубли повторные сообщения телеграм два экземпляра запущено"
+  },
+  {
+   "en": "ETELEGRAM 409 Conflict terminated by other getUpdates request polling instance",
+   "ru": "бот запущен дважды два экземпляра конфликт поллинг телеграм вторая копия"
+  },
+  {
+   "en": "order time shown 3 hours behind timezone UTC local conversion",
+   "ru": "время заказа отстает на три часа часовой пояс московское смещение"
+  },
+  {
+   "en": "admin shows wrong order time timezone UTC offset Moscow",
+   "ru": "в админке неправильное время заказа часовой пояс сдвиг три часа"
+  },
+  {
+   "en": "production database not updated migrations not applied deploy prisma migrate",
+   "ru": "прод база не обновилась миграции не накатились деплой нет колонки схема"
+  },
+  {
+   "en": "P3018 migration failed column contains null values 23502 default NOT NULL",
+   "ru": "миграция упала новая обязательная колонка пустые значения значение по умолчанию"
+  },
+  {
+   "en": "build passes locally fails on hosting deploy case sensitive filename",
+   "ru": "локально собирается на хостинге ошибка сборки не деплоится регистр имени файла"
+  },
+  {
+   "en": "Module not found Can't resolve component build failed case sensitive Linux",
+   "ru": "сборка падает не находит модуль регистр букв имя файла на сервере"
+  },
+  {
+   "en": "users logged out after every deploy session secret regenerated memory store",
+   "ru": "после обновления разлогинивает всех слетает вход сессии сбрасываются секрет перезапуск"
+  },
+  {
+   "en": "logged out after deploy need login again sessions JWT secret persist",
+   "ru": "после деплоя заново входить выкидывает из аккаунта сессия слетела авторизация"
+  },
+  {
+   "en": "server crashes after several hours memory leak restart process dies",
+   "ru": "сервер падает через несколько часов утечка памяти вылетает перезапуск отключается"
+  },
+  {
+   "en": "JavaScript heap out of memory Ineffective mark-compacts leak node",
+   "ru": "кончается память утечка сервер падает растет потребление нода вырубается"
+  },
+  {
+   "en": "CORS subdomain blocked data not loading Access-Control-Allow-Origin allowed origins",
+   "ru": "поддомен не грузятся данные запрос заблокирован кросс домен личный кабинет"
+  },
+  {
+   "en": "blocked by CORS policy No Access-Control-Allow-Origin header fetch subdomain",
+   "ru": "корс запрос заблокирован меню не грузится поддомен разрешенные источники"
+  },
+  {
+   "en": "double charge payment twice one order idempotency webhook duplicate",
+   "ru": "двойное списание деньги сняли дважды оплата повторный платеж один заказ"
+  },
+  {
+   "en": "charged double amount card duplicate payment idempotency key retry",
+   "ru": "двойная оплата списали два раза с карты дубль платежа клиент"
+  },
+  {
+   "en": "flaky test CI passes sometimes fails randomly GitHub Actions timing order",
+   "ru": "тест то проходит то падает нестабильный плавающий случайно гитхаб проверка"
+  },
+  {
+   "en": "flaky CI check red rerun green random failure intermittent test",
+   "ru": "проверка красная после перезапуска зеленая нестабильный тест случайно падает рандомно"
+  },
+  {
+   "en": "Windows script crashes on Russian text UnicodeEncodeError cp1252 encoding utf-8",
+   "ru": "винда кириллица русские буквы скрипт падает кодировка консоль вылетает"
+  },
+  {
+   "en": "UnicodeEncodeError charmap codec can't encode character cp1252 print Windows utf-8",
+   "ru": "кодировка кириллица консоль виндовс русский текст ошибка вывода скрипт падает"
+  },
+  {
+   "en": "product images load slowly large unoptimized photos resize webp lazy loading",
+   "ru": "картинки долго грузятся тяжелые фото товаров медленно сжатие превью изображения"
+  },
+  {
+   "en": "catalog images load progressively slow huge files thumbnails optimization CDN",
+   "ru": "каталог фотки медленно прогружаются по частям большие картинки сжать миниатюры"
+  },
+  {
+   "en": "password reset email goes to spam SPF DKIM DMARC",
+   "ru": "письмо восстановления пароля попадает в спам почта рассылка домен подпись"
+  },
+  {
+   "en": "forgot password email not received junk folder SPF DKIM DMARC",
+   "ru": "сброс пароля письмо не приходит нежелательные спам почта отправитель домен"
+  },
+  {
+   "en": "search case sensitive Cyrillic uppercase no results ILIKE lower",
+   "ru": "поиск большая буква ничего не находит регистр заглавная кириллица"
+  },
+  {
+   "en": "search capital letter empty result case insensitive Cyrillic SQLite collation",
+   "ru": "поиск с заглавной пусто регистр букв не находит товары каталог"
+  },
+  {
+   "en": "layout shift page jumps while loading CLS image dimensions misclick",
+   "ru": "страница прыгает при загрузке дергается смещается мимо кнопки верстка скачет"
+  },
+  {
+   "en": "layout shift content moves down on load CLS reserve space font",
+   "ru": "сайт дергается съезжает вниз при открытии прыгает контент баннер картинки"
+  },
+  {
+   "en": "large video upload fails 413 client_max_body_size nginx size limit",
+   "ru": "большой файл не загружается видео ошибка лимит размера тяжелый ролик"
+  },
+  {
+   "en": "413 Request Entity Too Large nginx client_max_body_size upload",
+   "ru": "загрузка видео ошибка файл слишком большой лимит размера нгинкс"
+  },
+  {
+   "en": "users see old version after update browser cache service worker",
+   "ru": "старая версия сайта у людей кэш не обновляется после выкладки"
+  },
+  {
+   "en": "new release friend sees previous version cache headers service worker stale",
+   "ru": "у других старая версия закешировалось изменения не видны обновление прошлая"
+  },
+  {
+   "en": "site down under peak load evening traffic connections pool timeout",
+   "ru": "сайт лег от наплыва вечером нагрузка много пользователей падает не выдерживает"
+  },
+  {
+   "en": "FATAL sorry, too many clients already postgres connection pool exhausted",
+   "ru": "слишком много подключений к базе пул соединений закончился сайт лежит"
+  },
+  {
+   "en": "price mismatch one kopek cart product page rounding float decimal",
+   "ru": "копейка не сходится корзина цена отличается округление сумма товара карточка"
+  },
+  {
+   "en": "cart total wrong extra kopeks float rounding quantity price decimal",
+   "ru": "итог неправильный лишние копейки округление умножение цены на количество сумма"
+  },
+  {
+   "en": "regular user can access admin panel missing role check authorization",
+   "ru": "обычный пользователь зашел в админку нет проверки прав роли доступ"
+  },
+  {
+   "en": "admin dashboard opens without permissions server side role check missing",
+   "ru": "панель управления открывается без прав чужой доступ роль проверка админ"
+  },
+  {
+   "en": "daily report not sent today cron job scheduled task silent failure",
+   "ru": "отчет не пришел ежедневный крон расписание задача не запустилась рассылка"
+  },
+  {
+   "en": "daily summary stopped arriving cron scheduler not running job failed silently",
+   "ru": "сводка не приходит ежедневная крон планировщик молча упал расписание тишина"
+  },
+  {
+   "en": "app crashes on launch old Android Samsung minSdk API level",
+   "ru": "приложение сразу закрывается на старом телефоне андроид вылетает при запуске"
+  },
+  {
+   "en": "NoSuchMethodError getOrDefault java.util.Map Android old API level desugaring crash",
+   "ru": "вылет на старом андроиде приложение падает при запуске нет метода"
+  },
+  {
+   "en": "dark theme modal white background white text unreadable hardcoded color",
+   "ru": "темная тема белое окно белый текст не видно цвета модалка"
+  },
+  {
+   "en": "dark mode delete confirmation dialog text invisible contrast theme variables",
+   "ru": "ночной режим окно удаления буквы не видно темная тема диалог контраст"
+  },
+  {
+   "en": "Excel import leading zeros lost SKU parsed as number string",
+   "ru": "эксель пропали нули в начале артикул импорт число вместо текста"
+  },
+  {
+   "en": "leading zeros stripped code upload CSV cast to number text column",
+   "ru": "код товара без нулей впереди после загрузки таблицы артикул числом"
+  },
+  {
+   "en": "Docker container cannot connect database localhost host.docker.internal service name",
+   "ru": "докер не видит базу подключение локалхост контейнер без докера работает"
+  },
+  {
+   "en": "ECONNREFUSED ::1 connect docker compose localhost database service name port",
+   "ru": "отказ в подключении к базе контейнер докер локалхост порт адрес"
+  },
+  {
+   "en": "concurrent edit lost update changes overwritten optimistic locking version",
+   "ru": "двое редактировали карточку изменения пропали перезаписали одновременная правка затерлись"
+  },
+  {
+   "en": "two users save same record last write wins data erased",
+   "ru": "одновременно открыли клиента данные стерлись затерли перезапись совместное редактирование"
+  },
+  {
+   "en": "orders list became slow database query missing index N+1",
+   "ru": "список заказов тормозит медленно открывается запрос к базе индекс лагает"
+  },
+  {
+   "en": "page takes minute thousands of orders no pagination slow query index",
+   "ru": "много заказов страница долго открывается пагинация грузит все разом тормозит"
+  },
+  {
+   "en": "notifications sent at night timezone quiet hours scheduling UTC",
+   "ru": "уведомления ночью тихие часы часовой пояс рассылка будит пуши"
+  },
+  {
+   "en": "push notification 4am quiet hours user timezone schedule",
+   "ru": "пуш ночью разбудил тихие часы часовой пояс уведомление рано утром"
+  },
+  {
+   "en": "secret key committed to GitHub leaked rotate revoke git history env",
+   "ru": "секретный ключ залил в репозиторий утечка отозвать перевыпустить история коммитов"
+  },
+  {
+   "en": "token exposed in public code leaked secret rotate env gitignore",
+   "ru": "токен в открытом коде торчит утек секрет заменить ключ репозиторий"
+  },
+  {
+   "en": "mobile keyboard covers chat input field viewport height dvh visualViewport",
+   "ru": "клавиатура закрывает поле ввода чат телефон перекрывает строку сообщения"
+  },
+  {
+   "en": "on-screen keyboard hides message input bottom fixed position mobile 100vh",
+   "ru": "не видно что печатаю строка внизу спряталась за клавиатурой мобильный чат"
+  }
+ ],
+ "rule line only": [
+  "customer taps pay on phone and nothing happens, no reaction at all; likely the payment button click or touch handler does not fire on mobile, or a JS error or overlay blocks it",
+  "mobile customers say the buy button is dead and they cannot purchase, desktop works fine; likely touch events not handled, click handler not bound on mobile, or an element overlaying the button",
+  "Telegram bot answers a single hello with two identical replies; likely two bot instances or two handlers registered for the same message, or the same update processed twice",
+  "Telegram bot polling fails with ETELEGRAM 409 Conflict terminated by other getUpdates request; likely a second bot instance is running with the same token or a webhook is still set",
+  "order time shows 3 hours earlier than the real time; likely a timezone conversion bug, UTC stored and displayed without the local offset",
+  "customer ordered at 18:00 but admin shows 15:00 and this happens for all orders; likely a timezone offset error in how timestamps are stored or rendered in the admin view",
+  "deployed to production but the database did not get the new schema, while the test database was fine; likely migrations were not applied on the production deploy, so prod and test schemas diverge",
+  "Prisma migration fails with P3018 on applying order_price, column price of relation orders contains null values; likely a NOT NULL constraint added while existing rows still hold nulls, so a backfill is needed before the constraint",
+  "project builds fine locally but the hosting shows a red error and the site is not published; likely an environment difference such as Node version, a missing environment variable, or a lockfile mismatch on the host",
+  "Next.js build fails with Module not found Can't resolve ../components/ProductCard in catalog page; likely a wrong relative import path or a filename case mismatch that works on Windows but fails on the Linux build host",
+  "after every site update all users get logged out of their accounts; likely the deploy resets the session secret or key, or sessions live in in-memory storage that is lost on restart",
+  "after deploying, users again have to log in anew; likely the auth token storage or cookie settings changed on deploy, or the session secret changes each release",
+  "server runs about five hours and then shuts itself down, has to be restarted by hand; likely a memory leak or unhandled exception crashes the process, with no process supervisor to restart it",
+  "Node process dies with FATAL ERROR JavaScript heap out of memory, Mark-Compact near heap limit; likely a memory leak or loading a huge dataset into memory without streaming or pagination",
+  "data does not load on the subdomain while the main domain works fine; likely CORS, cookie domain, or a different environment config applied only to the subdomain",
+  "fetch from the lk frontend origin to the api menu endpoint is blocked by CORS, no Access-Control-Allow-Origin header on the response; likely the API does not send CORS headers for this origin",
+  "customer was charged twice for one order; likely a duplicate payment capture from a retry or a repeated webhook processed without an idempotency key",
+  "client complains a double amount was taken from their card and it is urgent; likely duplicate charge from retries or repeated webhook handling without idempotency protection",
+  "GitHub test sometimes passes and sometimes fails although nothing was changed; likely a flaky test with timing, shared state, or random ordering, nondeterministic in CI",
+  "red cross on the check again, restart it and it turns green, random behavior; likely a flaky CI job with a race condition or intermittent test, not a real deterministic failure",
+  "script run on Windows crashes when it reaches Russian text; likely the file is read or printed with cp1252 instead of UTF-8, so Cyrillic characters cannot be encoded",
+  "Python script on Windows raises UnicodeEncodeError charmap codec cannot encode Cyrillic character when printing; likely console or stdout encoding is cp1252 instead of UTF-8",
+  "product photos take forever to load; likely unoptimized large images with no resizing, no lazy loading, and no CDN or cache headers",
+  "catalog page opens and product pictures load in pieces that crawl in one by one; likely large unoptimized images, progressive or lazy loading issue, or slow image delivery",
+  "password reset emails end up in the spam folder; likely missing or wrong SPF, DKIM, or DMARC records for the sending domain, or poor sender reputation",
+  "users press forgot password and think nothing arrived, but the email is in the spam folder; likely the same spam placement from weak sender authentication, plus no hint in the UI to check spam",
+  "search finds nothing when the query starts with a capital letter, but lowercase works; likely a case-sensitive comparison in the search query, missing case-insensitive match such as ILIKE or lower()",
+  "typing Sneakers with a capital letter returns empty, typing sneakers in lowercase shows all results; likely a case-sensitive search filter with no case-insensitive matching",
+  "page jumps around while it loads and the user misses buttons; likely layout shift from content loaded async with no reserved space for images or elements",
+  "on opening the site, for the first seconds everything jerks and slides down; likely layout shift during load from late fonts, images or banners without fixed dimensions",
+  "uploading a heavy video gives an error while small files upload fine; likely a request size limit or timeout in the reverse proxy in front of the upload endpoint",
+  "video upload to the API returns 413 Request Entity Too Large from nginx; likely client_max_body_size in the nginx config is smaller than the file being uploaded",
+  "updated the site but people still see the old version; likely browser cache, CDN cache, or a service worker serving the stale build that was not invalidated",
+  "pushed a new version, my changes are there but a friend sees the previous version; likely stale cache or multiple servers or CDN nodes serving different builds",
+  "site goes down in the evening when a crowd arrives, and works fine during the day; likely a capacity limit under peak load, such as database connection pool exhaustion or no scaling",
+  "booking API fails with psycopg2 OperationalError too many clients already on port 5433; likely the connection pool is not released and exhausts Postgres max_connections",
+  "cart total does not match the price on the product card, one price shown and another in cart; likely the cart uses a stale or differently computed price, or a cached price value",
+  "three items at 199.90 give a total of 599.71 instead of 599.70, where does the extra cent come from; likely floating point rounding when summing prices instead of integer cents",
+  "an ordinary user with no role got into the admin panel; likely an authorization bypass where the admin route or endpoint has no role or permission check",
+  "tested with a left account that has no rights and the control panel opened; likely the admin control panel route lacks an authorization check for the user role",
+  "today the daily report did not arrive; likely the scheduled report job failed to run or the mail sending step failed silently",
+  "where is the daily summary, yesterday it came and today there is silence; likely the scheduled cron or background job did not run or failed without an alert",
+  "old Samsung phone, the app closes immediately on launch; likely a crash at startup on an older Android version, such as a missing API level check or a library not supported there",
+  "Android app crashes on launch with NoSuchMethodError getOrDefault on java.util.Map on an old device; likely the code uses a Java 8 Map default method without desugaring or a minSdk below the API level that supports it",
+  "in dark theme one window is white with white text so it cannot be read; likely a hardcoded background color in that dialog component with the text color inherited from the theme",
+  "night mode on, the delete window shows no visible letters; likely the dialog text color is the same as its background in dark theme, a contrast bug",
+  "uploaded an Excel file and the leading zeros in article codes disappeared; likely the import parses codes as numbers instead of text, dropping leading zeros",
+  "code 00457 in the table became 457 after upload to the site; likely the import or export converts the code to a number, losing leading zeros",
+  "program run in docker cannot see the database, but works without docker; likely the database host is set to localhost inside the container instead of the service name or host gateway",
+  "backend container fails with ECONNREFUSED ::1 port 5433 while connecting to db; likely the container resolves localhost to IPv6 loopback or the database service host and port are wrong in the compose config",
+  "two people edited the same card and my changes disappeared; likely a lost update where a stale form overwrites a newer save, with no version check or optimistic locking",
+  "two managers opened the same client at the same time and one of them had all typed text erased; likely a concurrent edit lost update, last write wins with no version check",
+  "order list suddenly lags badly and used to be fast; likely a recent change added an unbounded query or lost an index, so the list is not paginated or filtered in the database",
+  "orders piled up to about 20000 and the orders page takes a minute to open; likely no pagination and missing database index, loading all rows at once",
+  "push notifications arrive at night and people are angry; likely no quiet hours or timezone check in the notification scheduler",
+  "a push came at 4 in the morning and woke the person up, make sure it never happens; likely no quiet-hours window or timezone handling when sending notifications",
+  "I think I pushed a secret key to GitHub, what do I do; likely a credential committed to a repository, so it must be rotated and removed from the git history",
+  "received an email that our token is visible in open source code; likely an API token or secret committed in the public repository, needs rotation and removal from history",
+  "in the chat on the phone the keyboard covers the input field; likely the fixed bottom input is not adjusted for the mobile virtual keyboard or viewport height",
+  "typing a message on mobile I cannot see what I type, the input line at the bottom is hidden; likely the mobile keyboard or viewport resize pushes the chat input out of view"
+ ]
+}

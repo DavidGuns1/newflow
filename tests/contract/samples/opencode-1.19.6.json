@@ -1,0 +1,97 @@
+[
+ {
+  "payload": {
+   "event": "start",
+   "session": "ses_00000000-0000-0000-0000-000000000001",
+   "cwd": "C:\\Мой проект"
+  }
+ },
+ {
+  "payload": {
+   "event": "after",
+   "session": "ses_00000000-0000-0000-0000-000000000001",
+   "cwd": "C:\\Мой проект",
+   "tool": "bash",
+   "input": {
+    "command": "echo 1",
+    "description": "one"
+   },
+   "output": "1\r\n",
+   "exit": 0,
+   "seconds": 0.598
+  }
+ },
+ {
+  "payload": {
+   "event": "after",
+   "session": "ses_00000000-0000-0000-0000-000000000001",
+   "cwd": "C:\\Мой проект",
+   "tool": "bash",
+   "input": {
+    "command": "git no-such-command",
+    "description": "fail"
+   },
+   "output": "git: 'no-such-command' is not a git command. See 'git --help'.\n",
+   "exit": 1,
+   "seconds": 0.309
+  }
+ },
+ {
+  "payload": {
+   "event": "after",
+   "session": "ses_00000000-0000-0000-0000-000000000001",
+   "cwd": "C:\\Мой проект",
+   "tool": "write",
+   "input": {
+    "filePath": "C:\\Мой проект\\src\\новый файл.py",
+    "content": "n = 1\n"
+   },
+   "output": "Wrote file successfully.",
+   "seconds": 0.009
+  }
+ },
+ {
+  "payload": {
+   "event": "after",
+   "session": "ses_00000000-0000-0000-0000-000000000001",
+   "cwd": "C:\\Мой проект",
+   "tool": "edit",
+   "input": {
+    "filePath": "C:\\Мой проект\\src\\app.py",
+    "oldString": "a + b",
+    "newString": "b + a"
+   },
+   "output": "Edit applied successfully.",
+   "seconds": 0.011
+  }
+ },
+ {
+  "payload": {
+   "event": "after",
+   "session": "ses_00000000-0000-0000-0000-000000000001",
+   "cwd": "C:\\Мой проект",
+   "tool": "grep",
+   "input": {
+    "pattern": "def add"
+   },
+   "output": "Found 1 matches\nC:\\Мой проект\\src\\app.py:\n  Line 1: def add(a, b):\r\n",
+   "seconds": 0.054
+  }
+ },
+ {
+  "payload": {
+   "event": "stop",
+   "session": "ses_00000000-0000-0000-0000-000000000001",
+   "cwd": "C:\\Мой проект",
+   "again": false
+  }
+ },
+ {
+  "payload": {
+   "event": "stop",
+   "session": "ses_00000000-0000-0000-0000-000000000001",
+   "cwd": "C:\\Мой проект",
+   "again": true
+  }
+ }
+]
