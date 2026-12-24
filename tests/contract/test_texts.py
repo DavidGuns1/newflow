@@ -50,6 +50,11 @@ def test_the_ai_knows_before_its_first_test_what_will_be_asked():
     assert "unit tests execute the changed lines, integration and e2e tests reach each changed file" in BLOCK
 
 
+def test_a_copy_for_reading_does_not_stay_in_the_project():
+    """In an empty folder a real model took «Возьми отсюда» for "clone it here". Only its own clone may go, never what the owner has."""
+    assert "Did you clone it into the project to read it? Delete that clone before step 2." in INSTALL
+
+
 def test_both_shells_install_this_version():
     line = f'uv tool install --python 3.13 "git+https://github.com/DavidGuns1/newflow@v{__version__}"'
     for shell in ("powershell", "sh"):

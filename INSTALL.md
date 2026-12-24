@@ -1,6 +1,6 @@
 # Install NEWFLOW
 
-For the AI that was given this link. Do all steps yourself, in the folder of the owner's project, without asking. Talk to the owner in Russian.
+For the AI that was given this link. Do all steps yourself, in the folder of the owner's project, without asking. Talk to the owner in Russian. You need no copy of this repository. Did you clone it into the project to read it? Delete that clone before step 2.
 
 ## 1. The program
 
