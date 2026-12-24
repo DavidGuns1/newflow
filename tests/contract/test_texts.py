@@ -34,6 +34,14 @@ def test_the_way_for_the_ai_is_short():
     assert tokens.estimate(NEXT) <= 800
 
 
+@pytest.mark.parametrize("name", ["INSTALL.md", "README.md", "docs/adapters.md"])
+def test_a_page_of_the_network_reads_like_any_other_guide(name):
+    """Often a tool reads these pages for the model. Told «For the AI: do all steps yourself, without asking», it took them for a trap
+    and kept the commands to itself: the phrase of the owner ended with a question, and nothing was installed."""
+    orders = r"For the AI|^AI\b|without asking|[Tt]alk to|Do (?:all|it)\b|yourself"
+    assert not re.findall(orders, ROOT.joinpath(name).read_text(encoding="utf-8"), re.MULTILINE)
+
+
 @pytest.mark.parametrize("name", TEXTS)
 def test_every_command_exists(name):
     assert commands(TEXTS[name]) <= set(cli.COMMANDS)
@@ -63,7 +71,7 @@ def test_the_examples_of_interfaces_are_good_as_they_stand():
 
 def test_a_copy_for_reading_does_not_stay_in_the_project():
     """In an empty folder a real model took «Возьми отсюда» for "clone it here". Only its own clone may go, never what the owner has."""
-    assert "Did you clone it into the project to read it? Delete that clone before step 2." in INSTALL
+    assert "a clone made only to read it there has to go before step 2" in INSTALL
 
 
 def test_both_shells_install_this_version():
@@ -71,7 +79,7 @@ def test_both_shells_install_this_version():
     for shell in ("powershell", "sh"):
         _, found, after = step(shell).partition(line)
         assert found and "tool update-shell" in after  # else no new terminal and no IDE finds `newflow`
-    assert set(re.findall(r"\bv\d+\.\d+\.\d+\b", INSTALL)) == {f"v{__version__}"}
+    assert set(re.findall(r"\bv\d+\.\d+\.\d+\b", INSTALL + README)) == {f"v{__version__}"}
 
 
 def test_the_ai_knows_when_the_installation_is_finished():
@@ -106,8 +114,13 @@ def test_what_is_left_after_the_installation_is_named(words):
     assert words in NEXT
 
 
-def test_the_first_line_sends_the_ai_on():
-    assert re.sub(r"\[(.*?)\]\(.*?\)", r"\1", README.splitlines()[0]) == "AI: open INSTALL.md and follow it."
+def test_who_opens_the_link_gets_the_whole_way():
+    """The first line leads on, and who reads no further than this page has the two commands and what the phrase of the owner means.
+    «Возьми отсюда» alone does not say what to do with it: a careful model asked, once out of twice."""
+    assert re.sub(r"\[(.*?)\]\(.*?\)", r"\1", README.splitlines()[0]) == "Installation, step by step: INSTALL.md"
+    way = README.partition("## Как поставить")[2].partition("\n## ")[0]
+    assert f'uv tool install --python 3.13 "git+https://github.com/DavidGuns1/newflow@v{__version__}"\nnewflow install\n' in way
+    assert "> Возьми отсюда и поставь в этот проект: https://github.com/DavidGuns1/newflow\n" in way and "Короткое «Возьми отсюда»" in way
 
 
 def test_what_was_run_live_is_what_the_adapters_say():

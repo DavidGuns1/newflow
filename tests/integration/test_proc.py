@@ -363,6 +363,15 @@ def test_a_number_that_belongs_to_another_program_now(neighbour):
         assert (proc.alive(4), proc.alive(4, now)) == (True, bool(ctypes.windll.shell32.IsUserAnAdmin()))
 
 
+@pytest.mark.skipif(not WINDOWS, reason="signals tell it elsewhere")
+@pytest.mark.parametrize(("error", "there"), [(5, True), (87, False)])
+def test_a_program_that_windows_does_not_show(monkeypatch, error, there):
+    """Access denied: there is one, and it belongs to somebody else. An administrator, as on GitHub, never hears that."""
+    import ctypes
+    monkeypatch.setattr(proc._api(), "OpenProcess", lambda *_: (ctypes.set_last_error(error), 0)[1])
+    assert (proc.alive(1234), proc.alive(1234, time.time())) == (there, False)
+
+
 @pytest.mark.skipif(sys.platform != "linux", reason="has both ps, which macOS needs, and /proc")
 def test_ps_tells_the_same_as_proc(monkeypatch):
     ended = subprocess.Popen(python("pass"))

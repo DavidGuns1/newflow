@@ -1,6 +1,6 @@
 # Describe an IDE that NEWFLOW does not know
 
-For the AI of that IDE. Claude Code, Codex, Cursor and OpenCode are built in. Any other IDE needs one file on this computer:
+Claude Code, Codex, Cursor and OpenCode are built in. Any other IDE needs one file on this computer:
 `~/.newflow/adapters/<name>.toml`, where `<name>` is small latin letters, digits and `-`. Open the documentation of your IDE, do not guess,
 and find out: where the project rules live, where the hooks, where the subagents, and whether a hook can send the AI back to work.
 Write the file, run `newflow install` in the project, then `newflow doctor`. A mistake is answered with the name of the wrong key.
