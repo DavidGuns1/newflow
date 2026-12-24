@@ -56,8 +56,9 @@ def test_the_ai_knows_when_the_installation_is_finished():
 
 
 def test_uv_does_not_see_the_path_of_this_shell():
-    """With the folder on it, as the line before has just put it there, uv writes nothing on macOS and Linux and says that all is well."""
-    assert 'env PATH=/usr/bin:/bin "$(command -v uv)" tool update-shell' in step("sh")
+    """With the folder on it, as the line before has just put it there, uv writes nothing on macOS and Linux and says that all is well.
+    With the variable of PowerShell it takes this shell for that one and gives up."""
+    assert 'env -u PSModulePath PATH=/usr/bin:/bin "$(command -v uv)" tool update-shell' in step("sh")
 
 
 @pytest.mark.parametrize("level", ["static", "unit", "integration", "contract", "e2e", "mutation"])

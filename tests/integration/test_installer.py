@@ -1548,7 +1548,7 @@ def test_a_login_shell_tells_what_new_terminals_find(tmp_path, monkeypatch, line
     if len(lines) > 1:
         assert machine.on_path() == []
     else:
-        assert "run `env PATH=/usr/bin:/bin '/opt/my tools/uv' tool update-shell`" in machine.on_path()[0]
+        assert "run `env -u PSModulePath PATH=/usr/bin:/bin '/opt/my tools/uv' tool update-shell`" in machine.on_path()[0]
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows has the registry for this")
@@ -1560,6 +1560,19 @@ def test_the_profile_of_the_user_decides(sandbox, monkeypatch, profile):
     monkeypatch.setenv("PATH", f"{sandbox / 'bin'}:{os.environ['PATH']}")
     monkeypatch.setattr(machine, "new_terminals", NEW_TERMINALS)
     assert (machine.on_path() == []) == bool(profile)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has the registry for this")
+def test_new_terminals_find_the_program_after_the_command_that_is_named(sandbox, monkeypatch):
+    """With the real uv, which writes into the profile of the user, and on a computer with PowerShell, as those of GitHub are."""
+    program(sandbox / "bin", "gitleaks").rename(sandbox / "bin/newflow")
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    monkeypatch.setenv("PATH", f"{sandbox / 'bin'}:{os.environ['PATH']}")
+    monkeypatch.setenv("PSModulePath", "/opt/microsoft/powershell/7/Modules")
+    monkeypatch.setattr(machine, "new_terminals", NEW_TERMINALS)
+    [line] = machine.on_path()
+    done = subprocess.run(["bash", "-c", line.split("`")[3]], capture_output=True, text=True, check=False)
+    assert (done.returncode, machine.on_path()) == (0, []), done.stderr
 
 
 def test_a_program_that_new_terminals_do_not_find_is_named(project, tmp_path, monkeypatch):

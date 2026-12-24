@@ -13,7 +13,7 @@ import pytest
 
 from newflow import __version__, config, gitx, paths, textio
 from newflow.checks import engine, mutation, proof, runners, static
-from newflow.checks.report import ORDER, Report, Request, Step
+from newflow.checks.report import ORDER, Report, Request, Step, render
 from newflow.checks.runners import Case, TestRun
 from newflow.config import Analyser, Config, Limits, Suite
 from newflow.errors import NewflowError
@@ -486,3 +486,17 @@ def test_the_end_of_the_time_is_said_clearly(shop):
     shop.commit({config.FILE: config.dumps(replace(KIT, limits=Limits(minutes=0)))})
     name, said = last(shop.check({PATH: NEW}))
     assert name == "unit" and "limits.minutes = 0" in said and "newflow pause" in said and shop.asked == []
+
+
+def test_the_end_of_the_time_is_not_hidden_behind_other_failures(shop, monkeypatch):
+    now = [0.0]
+    for module in (engine, runners):
+        monkeypatch.setattr(module, "time", SimpleNamespace(monotonic=lambda: now[0]))
+
+    def slow(*args, **options):
+        now[0] += 15 * 60
+        return ran("unit", *((f"test_{number}", "failed") for number in range(60)))
+
+    monkeypatch.setattr(runners, "run", slow)
+    report = shop.check({PATH: NEW})
+    assert len(report.steps[-1].failures) > 60 and "limits.minutes = 15" in render(report)

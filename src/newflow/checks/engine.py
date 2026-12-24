@@ -85,8 +85,9 @@ class _Checks:
         except NewflowError as error:
             step.failures.append(mask(f"{error.message} {error.hint}".strip()))
         if self.left() < 1 and not step.ok:
-            step.failures.append(f"The time for all checks together is over: limits.minutes = {self.config.limits.minutes}. Make the slow "
-                                 "tests faster, or put the work aside with `newflow pause` and ask the owner for more minutes.")
+            # The first of all: the report shows only so many lines, and this one explains why others say that a test did not end.
+            step.failures.insert(0, f"The time for all checks together is over: limits.minutes = {self.config.limits.minutes}. Make the "
+                                    "slow tests faster, or put the work aside with `newflow pause` and ask the owner for more minutes.")
         step.ok, step.seconds = not step.failures, time.monotonic() - began
         return step
 

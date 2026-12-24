@@ -177,8 +177,11 @@ def forget(root: Path) -> list[str]:
 def on_path() -> list[str]:
     if proc.find("newflow", Path.home(), {"PATH": new_terminals()}):
         return []
-    # On macOS and Linux uv changes nothing when the folder is on PATH of the shell it runs in, and INSTALL.md has put it there
-    command = "uv tool update-shell" if sys.platform == "win32" else f"env PATH={SYSTEM} {shlex.quote(tools.uv())} tool update-shell"
+    # On macOS and Linux uv changes nothing when the folder is on PATH of the shell it runs in, and INSTALL.md has put it there. And where
+    # PowerShell is installed it takes every shell for that one, for which it can do nothing.
+    command = "uv tool update-shell"
+    if sys.platform != "win32":
+        command = f"env -u PSModulePath PATH={SYSTEM} {shlex.quote(tools.uv())} tool update-shell"
     return [f"new terminals do not find `newflow`, and the hooks call it by its name: run `{command}`, then restart the IDE"]
 
 

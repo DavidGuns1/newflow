@@ -19,7 +19,7 @@ macOS, Linux, Git Bash:
 uv --version   # fails? curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 uv tool install --python 3.13 "git+https://github.com/DavidGuns1/newflow@v0.1.0"
-env PATH=/usr/bin:/bin "$(command -v uv)" tool update-shell   # the same; "already up-to-date" is fine
+env -u PSModulePath PATH=/usr/bin:/bin "$(command -v uv)" tool update-shell   # the same; "already up-to-date" is fine
 ```
 
 ## 2. The project
