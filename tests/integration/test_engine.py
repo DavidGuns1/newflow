@@ -5,6 +5,7 @@ import json
 import shutil
 import subprocess
 from dataclasses import replace
+from itertools import count
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -472,10 +473,13 @@ def test_code_whose_lines_git_does_not_show_is_a_hidden_change(shop):
 # --- time
 
 
-def test_all_steps_share_one_limit(shop):
+def test_all_steps_share_one_limit(shop, monkeypatch):
+    clock = count()  # and not the real one, which on Windows may stand still for 15 ms
+    for module in (engine, runners):
+        monkeypatch.setattr(module, "time", SimpleNamespace(monotonic=lambda: float(next(clock))))
     shop.check({PATH: NEW})
     limits = [*(run.timeout for run in shop.asked[:3]), shop.proofs[0].timeout, shop.asked[3].timeout, shop.broken[0].seconds]
-    assert limits == sorted(limits, reverse=True) and 0 < limits[-1] < limits[0] <= 900
+    assert limits == sorted(set(limits), reverse=True) and 0 < limits[-1] < limits[0] < 900
 
 
 def test_the_end_of_the_time_is_said_clearly(shop):

@@ -42,7 +42,7 @@ class Flow:
             raise NewflowError(f"cannot open {self.path}: {error}") from error
         try:
             with self._use() as db:
-                db.execute("PRAGMA synchronous = NORMAL")
+                _patiently(db, "PRAGMA synchronous = NORMAL")
                 version = db.execute("PRAGMA user_version").fetchone()[0] or _create(db)
             if version > SCHEMA:
                 raise NewflowError(f"{self.path} was written by a newer version of NEWFLOW", "Update NEWFLOW on this computer.")
@@ -106,8 +106,9 @@ class Flow:
             try:
                 yield self._db
             except sqlite3.Error as error:
+                name = getattr(error, "sqlite_errorname", type(error).__name__)  # "disk I/O error" alone stands for thirty of them
                 hint = "If this stays, delete the file: only the history of this folder is lost."
-                raise NewflowError(f"{self.path}: {error}", hint) from error
+                raise NewflowError(f"{self.path}: {error}, {name}", hint) from error
 
 
 def covered(settled: Row) -> float:
@@ -115,17 +116,24 @@ def covered(settled: Row) -> float:
     return min(float(settled.data["until"]), settled.at)
 
 
-def _create(db: sqlite3.Connection) -> int:
-    """Several processes may do this at the same moment."""
+def _patiently(db: sqlite3.Connection, command: str) -> None:
+    """For two things SQLite does not wait by itself. Several processes switch a new file to WAL at the same moment. Or a hook was killed:
+    Windows takes its memory away some time after its locks, and until then SQLite 3.50 and newer cannot empty the file beside this one."""
     end = time.monotonic() + WAIT_SECONDS
     while True:
         try:
-            db.execute("PRAGMA journal_mode = WAL")
-            break
-        except sqlite3.OperationalError as error:  # for this one SQLite does not wait by itself
-            if error.sqlite_errorcode & 0xFF != sqlite3.SQLITE_BUSY or time.monotonic() > end:
+            db.execute(command)
+            return
+        except sqlite3.OperationalError as error:
+            passing = error.sqlite_errorcode & 0xFF == sqlite3.SQLITE_BUSY or error.sqlite_errorcode == sqlite3.SQLITE_IOERR_TRUNCATE
+            if not passing or time.monotonic() > end:
                 raise
             time.sleep(0.01)
+
+
+def _create(db: sqlite3.Connection) -> int:
+    """Several processes may do this at the same moment."""
+    _patiently(db, "PRAGMA journal_mode = WAL")
     with db:
         db.execute("BEGIN IMMEDIATE")
         if not db.execute("PRAGMA user_version").fetchone()[0]:

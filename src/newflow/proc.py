@@ -28,7 +28,7 @@ WINDOWS = sys.platform == "win32"
 NO_WINDOW, SUSPENDED, BREAKAWAY = (0x08000000, 0x00000004, 0x01000000) if WINDOWS else (0, 0, 0)
 BATCH = (".cmd", ".bat")
 BATCH_LIMIT = 7500  # cmd.exe stops at 8191 characters, and the file adds its own paths to the line
-STOP_SECONDS = 60
+STOP_SECONDS = 60  # for processes that were stopped to be cleared away
 PS = "/bin/ps"  # with its place: a hook may have a PATH without the programs of the system
 SLACK = 2.0  # seconds between two ways to ask when something was: `ps` tells no parts of one
 
@@ -80,7 +80,8 @@ def run(cmd: Sequence[str] | str, cwd: Path, *, env: Mapping[str, str] | None = 
         timed_out = True
     finally:
         end()
-        process.wait()
+        with suppress(subprocess.TimeoutExpired):  # it does nothing any more, but may not be cleared away yet
+            process.wait(1)
     reader.join(2)  # on POSIX a daemon with a session of its own may still hold the pipe; what it says does not matter
     out = b"".join(chunks).decode("utf-8", "replace").replace("\r\n", "\n")
     return Result(124 if timed_out else process.returncode, out, time.monotonic() - began, timed_out)
@@ -209,14 +210,14 @@ if sys.platform == "win32":
         finally:
             api.CloseHandle(handle)
 
-    def kill_tree(pid: int) -> None:
-        """Stop this process and everything it started, and nobody else."""
+    def kill_tree(*pids: int) -> None:
+        """Stop these processes and everything they started, and nobody else."""
         import ctypes
 
         api = _api()
         family: dict[int, tuple[int, int]] = {}  # pid -> handle, start. Windows gives a pid to nobody else while a handle is open
         strangers: set[int] = set()
-        found = {pid: 0}  # pid -> start of its parent
+        found = dict.fromkeys(pids, 0)  # pid -> start of its parent
         while found:
             for member, since in found.items():
                 handle = api.OpenProcess(0x00101801, False, member)  # SYNCHRONIZE, QUERY_LIMITED_INFORMATION, SUSPEND_RESUME, TERMINATE
@@ -233,12 +234,11 @@ if sys.platform == "win32":
         for handle, _ in family.values():
             api.TerminateProcess(handle, 1)
         end = time.monotonic() + STOP_SECONDS
-        left = [member for member, (handle, _) in family.items()
-                if api.WaitForSingleObject(handle, max(0, int((end - time.monotonic()) * 1000)))]
         for handle, _ in family.values():
+            # Not one instruction of its own runs any more. To be cleared away it needs time of the processor, and where every core is taken
+            # that may last longer than anybody can wait: then we go on.
+            api.WaitForSingleObject(handle, max(0, int((end - time.monotonic()) * 1000)))
             api.CloseHandle(handle)
-        if left:
-            raise NewflowError(f"processes that cannot be stopped: {left}")
 
     def _started(handle: int) -> int:
         import ctypes
@@ -299,8 +299,7 @@ if sys.platform == "win32":
         def end() -> None:
             members = Members()
             api.QueryInformationJobObject(job, 3, ctypes.byref(members), ctypes.sizeof(members), None)
-            for pid in (process.pid, *members.pids[:members.count]):
-                kill_tree(pid)
+            kill_tree(process.pid, *members.pids[:members.count])
             api.CloseHandle(job)
 
         return process, end
@@ -322,28 +321,37 @@ else:
         parts = zip(reversed(re.findall(r"\d+", told)), (1, 60, 3600, 86_400), strict=False)  # [[days-]hours:]minutes:seconds
         return float(sum(int(number) * seconds for number, seconds in parts))
 
-    def kill_tree(pid: int) -> None:
-        """Stop this process and everything it started, and nobody else. A daemon that left both its parent and its group is not found."""
-        family = {pid}  # its number stays the number of its group, where its orphans are
+    def kill_tree(*pids: int) -> None:
+        """Stop these processes and everything they started, and nobody else. Not found: a daemon that left its parent and its group."""
+        family = {pid for pid in pids if pid > 0}  # also the numbers of their groups, where their orphans are
         stopped: set[int] = set()
-        while pid > 0:
+        while family:
             found = {member for member, (parent, group) in _processes().items() if family & {member, parent, group}} - stopped
             if not found:
                 break
             _signal(found, signal.SIGSTOP)  # a stopped process starts no new ones while we look for the rest
             family |= found
             stopped |= found
-        _signal(stopped, signal.SIGKILL)
+        foreign = _signal(stopped, signal.SIGKILL)
         end = time.monotonic() + STOP_SECONDS
         while left := stopped & _processes().keys():
             if time.monotonic() > end:
-                raise NewflowError(f"processes that cannot be stopped: {sorted(left)}")
+                if foreign & left:
+                    raise NewflowError(f"processes of another user that go on: {sorted(foreign & left)}", "stop them, then repeat")
+                break  # not one instruction of theirs runs any more, only a hanging disk keeps them
             time.sleep(0.01)
 
-    def _signal(pids: set[int], number: int) -> None:
+    def _signal(pids: set[int], number: int) -> set[int]:
+        """The answer: those that are not ours, the system refuses."""
+        foreign = set()
         for pid in pids:
-            with suppress(ProcessLookupError, PermissionError):  # it has ended; or it is not ours, `kill_tree` tells at the end
+            try:
                 os.kill(pid, number)
+            except ProcessLookupError:  # it has ended
+                continue
+            except PermissionError:
+                foreign.add(pid)
+        return foreign
 
     def _processes() -> dict[int, tuple[int, int]]:
         """pid -> parent and group of everything that runs. A process that has ended but was not collected yet does not."""

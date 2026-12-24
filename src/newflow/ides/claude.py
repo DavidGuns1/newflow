@@ -24,7 +24,7 @@ class Claude:
     name = "claude"
     title = "Claude Code"
     manual_ru = "При первом запуске подтвердите, что доверяете папке: до этого Claude Code не берёт из неё ни хуки, ни разрешения."
-    checked = "2026-12-24, Claude Code 2.1.357, Windows, Linux"
+    checked = "2026-12-24, Claude Code 2.1.357, Windows, Linux, macOS"
 
     def pieces(self) -> list[Piece]:
         from newflow.catalog import subagents  # not at the top: every hook call loads this module

@@ -23,6 +23,7 @@ from typing import Any
 import pytest
 
 HERE = Path(__file__).parent
+PROGRAMS = str(HERE / "start")  # where the other programs find `sitecustomize.py`
 START = Path.cwd()
 ONLY = frozenset(json.loads((HERE / "only").read_text(encoding="utf-8")))  # ids or their beginnings; empty: all tests
 LOG = (HERE / "log").open("a", encoding="utf-8")
@@ -146,7 +147,7 @@ def message(report: pytest.TestReport | pytest.CollectReport) -> str:
 
 
 def keep_last_lines() -> None:
-    changes: list[tuple[Any, str, Callable[..., Any]]] = [(subprocess.Popen, "__init__", with_this_folder), (os, "kill", after_last_lines)]
+    changes: list[tuple[Any, str, Callable[..., Any]]] = [(subprocess.Popen, "__init__", with_our_start), (os, "kill", after_last_lines)]
     if sys.platform == "win32":
         import _winapi  # subprocess and multiprocessing both stop their programs through it, elsewhere through `os.kill`
         changes.append((_winapi, "TerminateProcess", after_last_lines))
@@ -197,7 +198,7 @@ def silent(file: Path, number: bytes) -> bool:
     return False
 
 
-def with_this_folder(start: Callable[..., None]) -> Callable[..., None]:
+def with_our_start(start: Callable[..., None]) -> Callable[..., None]:
     """A test may give its program a PYTHONPATH of its own; Python has to find `sitecustomize.py` there as well."""
     @functools.wraps(start)
     def add_and_start(program: Any, *args: Any, **kwargs: Any) -> None:
@@ -211,6 +212,6 @@ def with_this_folder(start: Callable[..., None]) -> Callable[..., None]:
 def added(env: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
     given = os.environ if env is None else env
     places = os.fsdecode(given.get("PYTHONPATH", ""))
-    if "COVERAGE_PROCESS_CONFIG" not in given or str(HERE) in places.split(os.pathsep):
+    if "COVERAGE_PROCESS_CONFIG" not in given or PROGRAMS in places.split(os.pathsep):
         return env
-    return {**given, "PYTHONPATH": os.pathsep.join(filter(None, [str(HERE), places]))}
+    return {**given, "PYTHONPATH": os.pathsep.join(filter(None, [PROGRAMS, places]))}

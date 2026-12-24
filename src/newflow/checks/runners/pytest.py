@@ -57,14 +57,17 @@ def run(suite: Suite, where: Path, *, coverage: bool, only: Sequence[str], stop_
         shutil.copy(DATA / "newflow_context.py", folder)
         (folder / "only").write_text(json.dumps([_inner(suite, test) for test in only]), encoding="utf-8")
         command = [*python, "-m"]
+        ours = [name]
         if coverage:
-            shutil.copy(DATA / "sitecustomize.py", folder)
+            (folder / "start").mkdir()  # apart from the plugin, which must be the one of this run: a test may start a run as well
+            shutil.copy(DATA / "sitecustomize.py", folder / "start")
+            ours.append(str(folder / "start"))
             (folder / "rc").write_text(SETTINGS, encoding="utf-8")
             command += ["coverage", "run", "--rcfile", str(folder / "rc"), "--data-file", str(folder / "data"), "-m"]
         command += ["pytest", "-p", "newflow_context", "--color=no", "--tb=short", f"--maxfail={int(stop_first)}"]
         command += ["--continue-on-collection-errors"] * (not stop_first)
         command += [f"--ignore-glob={path}" for path in suite.exclude] + files
-        env = {**env, "PYTHONPATH": _before("PYTHONPATH", name, env)}
+        env = {**env, "PYTHONPATH": _before("PYTHONPATH", os.pathsep.join(ours), env)}
         programs = (cwd / python[0]).parent
         if (programs.parent / "pyvenv.cfg").is_file():  # as in an activated environment: tests start its commands by their names
             env["PATH"] = _before("PATH", str(programs), env)

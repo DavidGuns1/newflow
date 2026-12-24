@@ -1,5 +1,6 @@
 """The record of what happened in a working folder: one SQLite file that many hooks write at once."""
 
+import mmap
 import os
 import sqlite3
 import subprocess
@@ -9,6 +10,7 @@ import threading
 import time
 from collections.abc import Iterator
 from contextlib import closing
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -229,6 +231,61 @@ def test_a_writer_that_is_killed_holds_nobody_up_and_leaves_no_half_row(project,
     waiting.join(timeout=20)
     writer.communicate()
     assert [row.data["path"] for row in flow.rows()] == ["before.py", "after.py"]
+
+
+def test_the_memory_of_a_killed_hook_goes_later_than_its_locks(project, flow):
+    """On Windows. SQLite 3.50 and newer cannot empty the file beside the record until then, and calls that a disk I/O error."""
+    flow.add("edit", path="before.py")
+    flow.close()
+    shared = paths.project_state(project) / "flow.db-shm"
+    shared.write_bytes(bytes(32_768))
+    with shared.open("r+b") as file:
+        memory = mmap.mmap(file.fileno(), 0)
+    gone = threading.Timer(0.5, memory.close)
+    gone.start()
+    again = Flow(project)
+    again.add("edit", path="after.py")
+    assert [row.data["path"] for row in again.rows()] == ["before.py", "after.py"]
+    again.close()
+    gone.join()
+
+
+@pytest.fixture
+def refusals(monkeypatch) -> dict[str, list[int]]:
+    """Beginning of a command -> what SQLite answers to it, one after the other, before it does the work."""
+    answers: dict[str, list[int]] = {}
+
+    class Refusing(sqlite3.Connection):
+        def execute(self, command, *given):
+            for beginning, codes in answers.items():
+                if codes and command.startswith(beginning):
+                    error = sqlite3.OperationalError("disk I/O error")
+                    error.sqlite_errorcode, error.sqlite_errorname = codes.pop(), "SQLITE_IOERR_ANY"
+                    raise error
+            return super().execute(command, *given)
+
+    monkeypatch.setattr(sqlite3, "connect", partial(sqlite3.connect, factory=Refusing))
+    return answers
+
+
+@pytest.mark.parametrize("command", ["PRAGMA synchronous", "PRAGMA journal_mode"])
+def test_what_sqlite_refuses_for_a_moment_is_tried_again(project, refusals, command):
+    refusals[command] = [sqlite3.SQLITE_IOERR_TRUNCATE, sqlite3.SQLITE_BUSY] * 2
+    flow = Flow(project)
+    flow.add("edit", path="a.py")
+    assert (refusals[command], [row.data for row in flow.rows()]) == ([], [{"path": "a.py"}])
+    flow.close()
+
+
+@pytest.mark.parametrize(("code", "seconds"), [(sqlite3.SQLITE_IOERR_TRUNCATE, 0.3), (sqlite3.SQLITE_IOERR_READ, 30)],
+                         ids=["it stays", "a disk that is broken"])
+def test_what_sqlite_refuses_for_good_is_told_with_its_name(project, refusals, monkeypatch, code, seconds):
+    monkeypatch.setattr(flow_module, "WAIT_SECONDS", seconds)
+    refusals["PRAGMA synchronous"] = [code] * 10_000
+    began = time.monotonic()
+    with pytest.raises(NewflowError, match=r"flow\.db: disk I/O error, SQLITE_IOERR_ANY"):
+        Flow(project)
+    assert time.monotonic() - began < 10
 
 
 # --- files that cannot be used -----------------------------------------------------------------------------------------

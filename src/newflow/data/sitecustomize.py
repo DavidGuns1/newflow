@@ -21,7 +21,8 @@ from pathlib import Path
 from time import sleep  # this very one, even when the program replaces it later
 from typing import Any
 
-HERE = Path(__file__).parent
+FOLDER = Path(__file__).parent  # nothing else lies in it, for it is on the path of every program
+HERE = FOLDER.parent
 PERIOD = 0.1
 held: tuple[int, Path] | None = None  # the open file that says that we live
 
@@ -120,7 +121,7 @@ def add(file: Path, what: object) -> bool:
 
 def load_hidden() -> None:
     """The file of this name that Python would have taken without ours: of the project, or of the system."""
-    after = [Path(place) for place in sys.path].index(HERE) + 1
+    after = [Path(place) for place in sys.path].index(FOLDER) + 1
     spec = PathFinder.find_spec(__name__, sys.path[after:])
     if spec and spec.loader:
         module = module_from_spec(spec)

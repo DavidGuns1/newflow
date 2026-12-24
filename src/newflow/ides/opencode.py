@@ -18,7 +18,7 @@ TOOLS = {"bash": "shell", "shell": "shell", "grep": "search", "glob": "search"} 
 class OpenCode:
     name, title = "opencode", "OpenCode"
     manual_ru = ""
-    checked = "2026-12-24, OpenCode 2.6.7 / 1.19.6, Windows, Linux"
+    checked = "2026-12-24, OpenCode 2.6.7 / 1.19.6, Windows, Linux, macOS"
 
     def pieces(self) -> list[Piece]:
         from importlib.resources import files

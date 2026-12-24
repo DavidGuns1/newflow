@@ -403,18 +403,61 @@ def test_kill_tree_takes_the_family_and_spares_the_neighbour(neighbour):
     root.stdout.close()
 
 
-def test_a_killed_process_may_need_half_a_minute_to_end(monkeypatch):
-    """Where every core is taken nobody gives it the time for that. The checks must not break off."""
-    root = subprocess.Popen(python(SLEEP))
+@pytest.mark.parametrize("seconds", [30, 1000])
+def test_a_killed_process_may_need_long_to_be_cleared_away(monkeypatch, seconds):
+    """Where every core is taken nobody gives it the time for that. After a minute the checks go on: it does nothing any more."""
+    root, limits = subprocess.Popen(python(SLEEP)), []
     if WINDOWS:
         wait = proc._api().WaitForSingleObject
-        monkeypatch.setattr(proc._api(), "WaitForSingleObject", lambda handle, limit: wait(handle, limit) if limit > 30_000 else 0x102)
+        monkeypatch.setattr(proc._api(), "WaitForSingleObject",
+                            lambda handle, limit: limits.append(limit / 1000) or (wait(handle, limit) if limits[-1] > seconds else 0x102))
     else:
-        now, looks, seconds, before = proc._processes, count(), count(), proc._processes()
-        monkeypatch.setattr(proc, "_processes", lambda: before if next(looks) < 30 else now())
-        monkeypatch.setattr(proc, "time", SimpleNamespace(monotonic=lambda: next(seconds), sleep=lambda _: None))
+        now, looks, clock, before = proc._processes, count(), count(), proc._processes()
+        monkeypatch.setattr(proc, "_processes", lambda: limits.append(next(looks)) or (before if limits[-1] < seconds else now()))
+        monkeypatch.setattr(proc, "time", SimpleNamespace(monotonic=lambda: next(clock), sleep=lambda _: None))
     proc.kill_tree(root.pid)
     assert root.wait(timeout=5) != 0
+    assert min(seconds, 55) <= max(limits) < 70
+
+
+@pytest.mark.skipif(WINDOWS, reason="there it does not even get into the list")
+def test_a_process_of_somebody_else_is_named(monkeypatch):
+    def kill(pid, number):
+        raise PermissionError
+
+    root = subprocess.Popen(python(SLEEP))
+    with monkeypatch.context() as patch, pytest.raises(NewflowError, match=rf"another user.*\[{root.pid}\]") as caught:
+        patch.setattr(proc, "STOP_SECONDS", 0.1)
+        patch.setattr(os, "kill", kill)
+        proc.kill_tree(root.pid)
+    assert "stop them" in caught.value.hint
+    root.kill()
+    root.wait()
+
+
+def test_a_run_does_not_wait_for_a_program_that_nobody_clears_away(tmp_path, monkeypatch):
+    started = []
+
+    def family(cmd, cwd, env, **options):
+        started.append(subprocess.Popen(cmd, cwd=cwd, env=env, **options))
+        return started[0], lambda: None
+
+    monkeypatch.setattr(proc, "_start_family", family)
+    run = proc.run(python(SLEEP), tmp_path, timeout=0.5)
+    assert (run.code, run.timed_out, run.seconds < 30) == (124, True, True)
+    started[0].kill()
+    started[0].wait()
+
+
+@windows_only
+def test_all_programs_of_a_run_are_stopped_together(tmp_path, monkeypatch):
+    """And not one after the other: each of them may need its time."""
+    asked, kill_tree = [], proc.kill_tree
+    monkeypatch.setattr(proc, "kill_tree", lambda *pids: asked.append(pids) or kill_tree(*pids))
+    orphan = "import subprocess, sys; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])"
+    assert proc.run(python(orphan), tmp_path).code == 0
+    [pids] = asked
+    assert len(set(pids)) > 1
 
 
 def test_numbers_that_are_no_process_stop_nothing(monkeypatch):

@@ -241,6 +241,34 @@ def test_a_program_that_ends_by_itself_notices_nothing(root, period):
     assert (run.ok, run.broken, run.executed["program.py"]) == (True, "", {2, 3, 4, 5}), run.output
 
 
+def test_a_run_inside_of_a_run(root):
+    """As in the tests of this kit. Each run keeps its own list of tests, its own log and its own lines."""
+    write(root, inner__app="def pay():\n    return 1\n", inner__test_b="""
+        import subprocess, sys
+
+        def test_b():
+            subprocess.run([sys.executable, "-c", "import app; app.pay()"], check=True)
+
+        def test_c():
+            assert False
+    """, test_a="""
+        import sys
+        from pathlib import Path
+        from newflow.checks import runners
+        from newflow.config import Suite
+
+        def test_a():
+            inner = Path("inner").resolve()
+            run = runners.run(Suite("pytest", paths=("test_b.py",), python=sys.executable), inner, coverage=True, timeout=300,
+                              env={"PYTHONPATH": str(inner)})
+            assert {case.id: case.status for case in run.cases} == {"test_b.py::test_b": "passed", "test_b.py::test_c": "failed"}
+            assert (run.broken, run.by_line["app.py"][2]) == ("", {"test_b.py::test_b"})
+    """)
+    run = start(root, "test_a.py", coverage=True)
+    assert ([case.message for case in run.cases], run.broken, statuses(run)) == ([""], "", {"test_a.py::test_a": "passed"})
+    assert run.executed["test_a.py"] == {2, 3, 4, 5, *range(7, 13)}
+
+
 @pytest.mark.parametrize(("last", "code", "said"), [
     ('["test_a", {"FILE": [3', 0, ""),
     ('["test_a", {"FI["test_b", {"FILE": [3]}]\n', 0, ""),

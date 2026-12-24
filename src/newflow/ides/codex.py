@@ -34,7 +34,7 @@ class Codex:
     name, title = "codex", "Codex"
     manual_ru = ("Codex: откройте проект, разрешите ему доверять, введите /hooks и подтвердите хуки `newflow hook codex`. "
                  "Пока это не сделано, Codex молча их пропускает.")
-    checked = "2026-12-24, Codex CLI 0.180.0, Windows, Linux"
+    checked = "2026-12-24, Codex CLI 0.180.0, Windows, Linux, macOS"
 
     def pieces(self) -> list[Piece]:
         from newflow.catalog import subagents  # not at the top: every hook call loads this module

@@ -104,7 +104,7 @@ def run(cmd: Sequence[str] | str, cwd: Path, *, env: Mapping[str, str] | None = 
     # stderr goes into out; on timeout kills the whole process tree; removes GIT_DIR, GIT_INDEX_FILE and similar from the environment
 def spawn(cmd: Sequence[str], cwd: Path, log: Path) -> int          # detached, survives the caller and its shell; returns the pid
 def alive(pid: int, seen: float | None = None) -> bool     # seen: a moment when it was there, for a number goes to another program later
-def kill_tree(pid: int) -> None
+def kill_tree(*pids: int) -> None          # returns when they are gone, or after a minute: they do nothing any more then
 
 # gitx.py
 def git(root: Path, *args: str, input: str | None = None, env: Mapping[str, str] | None = None) -> str   # raises NewflowError
