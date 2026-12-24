@@ -279,6 +279,16 @@ def test_an_ide_that_has_never_called(healthy, ide):
     assert ("/hooks" in check.fix) == (ide == "codex")  # until the owner confirms them there, Codex skips them without a word
 
 
+@pytest.mark.parametrize(("kind", "by_hook"), [
+    ("start", True), ("edit", True), ("dirty", True), ("search", True), ("failure", True), ("settled", False), ("level_failed", False)])
+def test_every_row_of_a_hook_shows_that_the_ide_calls(healthy, kind, by_hook):
+    """A chat that has just installed the kit has no start, and it may write files through the shell only. `newflow done` is no hook."""
+    (paths.project_state(healthy) / "flow.db").unlink()
+    happened(healthy, kind, ide="claude", session="chat", by="done")
+    check = named(healthy, "claude")
+    assert (check.state, "last hook 20" in check.text) == (("ok", True) if by_hook else ("warn", False))
+
+
 def test_the_question_that_hides_behind_other_windows_is_the_first_hint(healthy):
     """Until it is answered, Claude Code ignores the settings of the project, and the chat in VS Code hangs."""
     (paths.project_state(healthy) / "flow.db").unlink()

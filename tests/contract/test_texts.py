@@ -84,6 +84,7 @@ def test_what_an_ai_cannot_guess_is_named(words):
 
 @pytest.mark.parametrize("words", [
     "/hooks", ".newflow/contract/manual.toml", "newflow done --change feature --no-lesson", "Every `OWNER:` line", "never run live",
+    "`coverage>=7.10.3`", "`@vitest/coverage-v8`",
     "Trust this folder in Claude Code?", "Trust folder", "Starting Claude Code…"])  # the last three as the owner sees them
 def test_what_is_left_after_the_installation_is_named(words):
     assert words in NEXT

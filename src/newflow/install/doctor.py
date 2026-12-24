@@ -32,6 +32,7 @@ Answer = tuple[str, str, str]  # the last three fields of a check
 Able = Callable[[Sequence[Suite]], list[Answer]]
 LEVELS = ("unit", "integration", "contract", "e2e")
 STATES = ("ok", "warn", "fail")  # the worst one last
+HOOKS = ("start", "edit", "dirty", "search", "failure")  # the rows of the journal that nobody but a hook writes
 NEEDED = {"vitest": (("vitest",), tuple(vitest.PROVIDERS.values())), "jest": (("jest",),),
           "playwright": (("@playwright/test", "playwright"),)}  # one of each group
 INSTALLED = re.compile(r"^(pytest|coverage)-(\d[\d.]*)", re.MULTILINE)  # as Python calls the folders of its packages
@@ -170,7 +171,7 @@ def _ide(root: Path, name: str) -> Answer:
     live = f"run live: {adapter.checked}" if adapter.checked else "never run live by the makers of the kit"
     flow = Flow(root)
     try:
-        calls = [row.at for kind in ("start", "edit") for row in flow.rows(kind) if row.ide == name]
+        calls = [row.at for kind in HOOKS for row in flow.rows(kind) if row.ide == name]
     finally:
         flow.close()
     if not calls:

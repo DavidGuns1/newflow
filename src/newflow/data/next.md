@@ -4,7 +4,7 @@ For the AI: do all of it now, without asking. `newflow show install` prints it a
 
 ## 1. Tests
 
-No code yet? Do this step together with the first code; `newflow done` then adds its analysers and the folders of its tests to `.newflow/config.toml`. Otherwise that file lists the command and the folder of every level. Add missing test tools as development dependencies (Python: `pytest` and `coverage>=7.10.3`; JavaScript: vitest or what the project uses; web pages: Playwright), `newflow doctor` names those that are missing. Give every level without a test one simple test that passes:
+No code yet? Do this step together with the first code; `newflow done` then adds its analysers and the folders of its tests to `.newflow/config.toml`. Otherwise that file lists the command and the folder of every level. Add missing test tools as development dependencies (Python: `pytest` and `coverage>=7.10.3`; JavaScript: `vitest` and `@vitest/coverage-v8`, or what the project uses; web pages: Playwright), `newflow doctor` names those that are missing. Give every level without a test one simple test that passes:
 
 - static: nothing to write, analysers run by themselves.
 - unit: call one function and compare the result, no files, no network.
