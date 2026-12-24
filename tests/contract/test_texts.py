@@ -1,4 +1,4 @@
-"""INSTALL.md is followed word by word by an AI, README.md is what the owner is promised."""
+"""INSTALL.md and what `newflow install` prints at its end are followed word by word by an AI, README.md is what the owner is promised."""
 
 import re
 from pathlib import Path
@@ -9,8 +9,9 @@ from newflow import __version__, cli, ides, tokens
 from newflow.install import installer
 
 ROOT = Path(__file__).parents[2]
-TEXTS = {name: ROOT.joinpath(name).read_text(encoding="utf-8") for name in ("INSTALL.md", "README.md", "src/newflow/data/block.md")}
-INSTALL, README, BLOCK = TEXTS.values()
+TEXTS = {name: ROOT.joinpath(name).read_text(encoding="utf-8")
+         for name in ("INSTALL.md", "README.md", "src/newflow/data/block.md", "src/newflow/data/next.md")}
+INSTALL, README, BLOCK, NEXT = TEXTS.values()
 
 
 def code(text: str) -> list[str]:
@@ -27,7 +28,9 @@ def commands(text: str) -> set[str]:
 
 
 def test_the_way_for_the_ai_is_short():
-    assert tokens.estimate(INSTALL) <= 1200
+    """The first text comes from the network, where some tools hand the AI a summary only: so it has the commands and nothing else."""
+    assert tokens.estimate(INSTALL) <= 750
+    assert tokens.estimate(NEXT) <= 800
 
 
 @pytest.mark.parametrize("name", TEXTS)
@@ -36,7 +39,8 @@ def test_every_command_exists(name):
 
 
 def test_the_necessary_commands_are_named():
-    assert {"install", "doctor"} <= commands(INSTALL)
+    assert {"install", "show", "doctor"} == commands(INSTALL)
+    assert {"install", "show", "doctor", "done"} == commands(NEXT)
     assert {"find", "show", "recall", "done", "pause", "start"} == commands(BLOCK)
     assert {*cli.OWNER, "doctor"} <= commands(README)
 
@@ -50,9 +54,10 @@ def test_both_shells_install_this_version():
 
 
 def test_the_ai_knows_when_the_installation_is_finished():
-    """The lines themselves are held by tests/integration/test_installer.py."""
+    """The lines themselves are held by tests/integration/test_installer.py, what stands below them by tests/e2e/test_install_command.py."""
     assert f"`NEWFLOW {__version__} is installed in this project`" in INSTALL
     assert all(f"`{sign}" in INSTALL for sign in (installer.UNFINISHED, installer.MISSING))
+    assert "`newflow show install` prints it again" in INSTALL and "`newflow show install` prints it again" in NEXT
 
 
 def test_uv_does_not_see_the_path_of_this_shell():
@@ -63,15 +68,20 @@ def test_uv_does_not_see_the_path_of_this_shell():
 
 @pytest.mark.parametrize("level", ["static", "unit", "integration", "contract", "e2e", "mutation"])
 def test_every_level_is_explained(level):
-    assert re.search(rf"^- {level}: \w", INSTALL, re.MULTILINE)
+    assert re.search(rf"^- {level}: \w", NEXT, re.MULTILINE)
 
 
 @pytest.mark.parametrize("words", [
-    "~/.newflow/adapters/<ide>.toml", "docs/adapters.md", "uv tool update-shell", "/hooks", ".newflow/contract/manual.toml",
-    "10 minutes", "NOT FINISHED", "of every run", "newflow done --change feature --no-lesson",
-    "Trust this folder in Claude Code?", "Trust folder", "Starting Claude Code…"])  # the last three as the owner sees them
+    "~/.newflow/adapters/<ide>.toml", "docs/adapters.md", "uv tool update-shell", "10 minutes", "NOT FINISHED", "of every run"])
 def test_what_an_ai_cannot_guess_is_named(words):
     assert words in INSTALL
+
+
+@pytest.mark.parametrize("words", [
+    "/hooks", ".newflow/contract/manual.toml", "newflow done --change feature --no-lesson", "Every `OWNER:` line", "never run live",
+    "Trust this folder in Claude Code?", "Trust folder", "Starting Claude Code…"])  # the last three as the owner sees them
+def test_what_is_left_after_the_installation_is_named(words):
+    assert words in NEXT
 
 
 def test_the_first_line_sends_the_ai_on():

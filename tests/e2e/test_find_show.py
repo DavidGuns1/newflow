@@ -42,7 +42,9 @@ def test_a_task_leads_to_the_text_of_a_role(project, role):
     assert not (paths.state() / "errors.log").exists()
 
 
-def test_a_large_task_starts_with_the_flow(project):
-    code, out, err = newflow(project, "show", "flow")
+@pytest.mark.parametrize(("name", "title"), [
+    ("flow", "# How to run a large task\n"), ("install", "# What is left to do after `newflow install`\n")])
+def test_our_own_texts(project, name, title):
+    code, out, err = newflow(project, "show", name)
     assert (code, err) == (0, "")
-    assert out.startswith("# How to run a large task\n")
+    assert out.startswith(title)

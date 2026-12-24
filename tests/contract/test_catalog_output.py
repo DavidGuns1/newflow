@@ -162,6 +162,13 @@ def test_without_the_library_and_the_network(newflow, command):
     assert err[1].startswith("hint: check the internet connection")
 
 
+def test_the_steps_after_the_installation_need_neither_library_nor_network(newflow):
+    shutil.rmtree(paths.library("ecc"))
+    code, out, _ = newflow("show", "install")
+    assert code == 0
+    assert [line for line in out if line.startswith("## ")] == ["## 1. Tests", "## 2. Check", "## 3. Tell the owner, in Russian"]
+
+
 def test_the_flow_needs_neither_library_nor_network(newflow):
     shutil.rmtree(paths.library("ecc"))
     code, out, _ = newflow("show", "flow")

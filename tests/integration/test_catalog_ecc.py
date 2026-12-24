@@ -136,4 +136,4 @@ def test_names_the_kit_itself_relies_on_exist(ecc):
     roles = set(re.findall(r"as `([a-z-]+)`", flow))
     assert {"planner", "tdd-guide", "security-reviewer"} == roles
     assert roles <= set(listed["agent"])
-    assert not index.get("flow")  # `newflow show flow` is ours
+    assert not any(index.get(name) for name in show.OURS)

@@ -25,7 +25,7 @@ from newflow.install import block, detect, machine, pieces, preflight, survey
 
 SAVED = "chore: save the project as it was before NEWFLOW"
 ADDED, RENEWED = pieces.ADDED, pieces.RENEWED
-UNFINISHED, MISSING = "NOT FINISHED", "missing"
+UNFINISHED, MISSING, INSTALLED = "NOT FINISHED", "missing", f"NEWFLOW {__version__} is installed in this project"
 BEGINNING = "this can take several minutes; if it is cut off, run `newflow install` again, nothing gets lost"
 START, END = survey.MARKS
 OWN_RULES = ("*.newflow-tmp", "graphify-out/", "brain/.obsidian/", "brain/.trash/")  # for .gitignore, the survey adds others
@@ -124,7 +124,7 @@ def _add(root: Path, fresh: bool, settings: Config, found: survey.Survey) -> Ite
 
 def _last_line(failed: Mapping[str, str]) -> str:
     """INSTALL.md tells the AI to wait for it, so every call that comes to its end has one, also in a clone."""
-    return f"NEWFLOW {__version__} is {'in this project, but something is missing, see above' if failed else 'installed in this project'}"
+    return f"NEWFLOW {__version__} is in this project, but something is missing, see above" if failed else INSTALLED
 
 
 def _write(root: Path, piece: Piece, renew: bool = False) -> list[str]:

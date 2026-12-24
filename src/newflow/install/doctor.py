@@ -241,7 +241,7 @@ def _level(root: Path, level: str, suites: Sequence[Suite], listed: Callable[[],
     answers = able(suites)
     if not answers:
         places = ", ".join(posixpath.join(suite.cwd, path).removeprefix("./") for suite in suites for path in suite.paths or (".",))
-        return "warn", f"no test in {places}", "write a simple one there, INSTALL.md of NEWFLOW says what it looks like"
+        return "warn", f"no test in {places}", "write a simple one there, `newflow show install` says what it looks like"
     worst = max(answers, key=lambda answer: STATES.index(answer[0]))
     if worst[0] != "ok":
         return worst

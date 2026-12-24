@@ -24,7 +24,7 @@ def test_a_project_that_is_not_ready(project):
     lines = run.stdout.decode().splitlines()
     assert (run.returncode, run.stderr) == (1, b"")
     assert any(line.startswith("fail block       ") for line in lines)
-    assert any(line.startswith("warn unit        no test in тесты -> ") for line in lines)
+    assert any(line.startswith("warn unit        no test in тесты -> write a simple one there, `newflow show install` ") for line in lines)
     assert contents(project) == before  # it looks and changes nothing
 
     run = subprocess.run([NEWFLOW, "doctor", "--json"], cwd=project, capture_output=True, check=False)

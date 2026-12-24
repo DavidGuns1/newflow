@@ -4,6 +4,7 @@ import argparse
 from contextlib import suppress
 
 from newflow import paths
+from newflow.commands import show
 from newflow.install import installer
 
 
@@ -14,6 +15,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 
 def run(args: argparse.Namespace) -> int:
     lines = installer.install(paths.find_root(), dry_run=args.dry_run, private_brain=args.private_brain, tell=_tell)
+    if lines[-1:] == [installer.INSTALLED]:  # the page of the link reaches some AIs as a summary only, this they get word for word
+        _tell("\n" + show.our_own("install").rstrip("\n"))
     return int(any(line.startswith((installer.UNFINISHED, installer.MISSING)) for line in lines))
 
 

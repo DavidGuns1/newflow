@@ -7,6 +7,7 @@ import sys
 
 import pytest
 
+from newflow import __version__
 from newflow.commands import install
 
 
@@ -78,6 +79,25 @@ def test_the_exit_code_says_whether_something_is_missing(project, monkeypatch, l
     monkeypatch.chdir(project)
     monkeypatch.setattr(install.installer, "install", lambda root, **more: ["first", line, "last"])
     assert install.run(argparse.Namespace(dry_run=False, private_brain=False)) == code
+
+
+@pytest.mark.parametrize(("lines", "more"), [
+    (["commit 1234567890", f"NEWFLOW {__version__} is installed in this project"], True),
+    (["missing: ecc: no network", f"NEWFLOW {__version__} is in this project, but something is missing, see above"], False),
+    (["NOT FINISHED: the files are in place"], False), (["dry run: nothing was changed"], False), ([], False)],
+    ids=["finished", "something is missing", "not finished", "dry run", "nothing"])
+def test_what_is_left_is_printed_below_the_last_line(project, monkeypatch, capsys, lines, more):
+    """The page of the link reaches some AIs as a summary only. What the program prints they get word for word."""
+    def said(root, tell, **options):
+        for line in lines:
+            tell(line)
+        return lines
+
+    monkeypatch.chdir(project)
+    monkeypatch.setattr(install.installer, "install", said)
+    install.run(argparse.Namespace(dry_run=False, private_brain=False))
+    left = capsys.readouterr().out.splitlines()
+    assert left == [*lines, *(["", *newflow(project, "show", "install")[1].splitlines()] if more else [])]
 
 
 @pytest.mark.parametrize("args", [["uninstall"], ["uninstall", "--dry-run"]])

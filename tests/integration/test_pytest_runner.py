@@ -224,13 +224,15 @@ def test_a_program_that_copies_itself_or_closes_every_file(root):
 
 @pytest.mark.skipif(proc.WINDOWS, reason="no signal there holds a program")
 def test_a_program_that_hangs_is_waited_for_once(root):
-    """And not at the end of every other one: a suite stops hundreds of them."""
+    """And not at the end of every other one: a suite stops hundreds of them. A short sleep may take four times as long, as on macOS."""
     write(root, server="""
         import time
         print("ready", flush=True)
         time.sleep(600)
     """, test_a="""
         import os, signal, subprocess, sys, time
+        import newflow_context
+        newflow_context.sleep = lambda seconds: time.sleep(4 * seconds)
 
         def started():
             server = subprocess.Popen([sys.executable, "server.py"], stdout=subprocess.PIPE)

@@ -1,4 +1,4 @@
-"""`newflow show <name>`: one text of the library as it is, and the folder it lies in. `newflow show flow`: how to run a large task."""
+"""`newflow show <name>`: one text of the library as it is, and the folder it lies in. Two texts are our own."""
 
 import argparse
 import textwrap
@@ -15,6 +15,7 @@ MEMORY = frozenset((
     "evolve", "instinct-export", "instinct-import", "instinct-status", "learn", "learn-eval", "projects", "promote", "prune",
     "resume-session", "save-session", "sessions",
 ))
+OURS = {"flow": "flow.md", "install": "next.md"}
 INSTEAD = """\
 This belongs to the memory of ECC, which is not used here. NEWFLOW has one memory, the folder brain/ of the project:
 - ask past lessons: newflow recall "<symptom and likely cause>"
@@ -25,14 +26,15 @@ This belongs to the memory of ECC, which is not used here. NEWFLOW has one memor
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("name", help="a name from `newflow find` or `newflow map`, or `flow`: how to run a large task")
+    parser.add_argument("name", help="a name from `newflow find` or `newflow map`; `flow`: how to run a large task; "
+                                     "`install`: what is left to do after the installation")
     parser.add_argument("--kind", choices=list(index.PLACES), help="when two kinds have the same name")
     parser.add_argument("--file", help="another file of a skill, such as scripts/run.py")
 
 
 def run(args: argparse.Namespace) -> int:
-    if args.name == "flow":
-        print((Path(newflow.__file__).parent / "data" / "flow.md").read_text(encoding="utf-8"), end="")
+    if args.name in OURS:
+        print(our_own(args.name), end="")
         return 0
     entry = _entry(args.name, args.kind)
     if entry.source == "ecc" and entry.name in MEMORY:
@@ -50,6 +52,10 @@ def run(args: argparse.Namespace) -> int:
         return 0
     print(f"folder: {folder}", *([f"files: {short}"] if others else []), "", _text(entry.path), sep="\n", end="")
     return 0
+
+
+def our_own(name: str) -> str:
+    return (Path(newflow.__file__).parent / "data" / OURS[name]).read_text(encoding="utf-8")
 
 
 def _entry(name: str, kind: str | None) -> index.Entry:

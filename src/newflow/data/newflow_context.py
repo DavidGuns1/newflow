@@ -17,7 +17,7 @@ import sys
 import threading
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
-from time import sleep  # this very one, even when a test replaces it
+from time import monotonic, sleep  # these very ones, even when a test replaces them
 from typing import Any
 
 import pytest
@@ -176,9 +176,10 @@ def ask_for_last_lines() -> None:
         ASK.seek(0)
         ASK.write(number)
         waiting = [file for file in HERE.glob("alive-*") if file not in HANGING]
-        for _ in range(500):  # 5 seconds, for a program that hangs. Counted, because a test may have replaced the clock
+        end = monotonic() + 5  # for a program that hangs
+        for _ in range(500):  # counted as well: some libraries stop also this clock
             waiting = [file for file in waiting if silent(file, number)]
-            if not waiting:
+            if not waiting or monotonic() > end:
                 break
             sleep(0.01)
         HANGING.update(waiting)
