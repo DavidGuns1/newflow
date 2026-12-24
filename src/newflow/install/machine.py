@@ -73,13 +73,17 @@ def code_map(root: Path, code: bool) -> list[str]:
             raise NewflowError(f"`uv {' '.join(command)}` failed: {mask.end(done.out, 150)}")
         lines.append(f"installed on this computer: Graphify {found.version}")
     elif tools.numbers(found.version) < tools.numbers(pin):
-        lines.append(f"Graphify {found.version} is older than the checked {pin} and was left alone. To renew it: {tools.renew_graphify()}")
+        lines += [f"Graphify {found.version} is older than the checked {pin} and was left alone", ask_to_renew()]
     for name in (MAP, ".gitattributes"):  # Graphify writes there, also through a link that leads out of the project
         pieces.place(root, name)
     lines += _hooks(root, found.path)
     if code and not (root / MAP).exists():
         lines.append(_draw(root, found.path))
     return lines
+
+
+def ask_to_renew() -> str:
+    return f"OWNER: Graphify старше проверенного, он общий для всех проектов. Обновить: {tools.renew_graphify()}"
 
 
 def _draw(root: Path, program: Path) -> str:

@@ -6,6 +6,7 @@ import sqlite3
 import subprocess
 import sys
 import unicodedata
+from contextlib import closing, suppress
 from pathlib import Path
 from typing import Any
 
@@ -227,6 +228,28 @@ def test_many_processes_at_once(brain):
     running = [subprocess.Popen([sys.executable, "-P", "-c", code, str(brain)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                for _ in range(4)]
     assert [(out.split(), err) for out, err in (process.communicate() for process in running)] == [([b"40", b"40"], b"")] * 4
+
+
+def test_an_index_that_is_written_anew_during_a_question(brain, monkeypatch):
+    """Two processes have read the same new notes, and the second one replaces what the first has written: now they have other numbers."""
+    for number in range(3):
+        put(brain, f"note-{number}", title="Pay button is dead", files=["src/app.py"], error="ReferenceError: pay is not defined")
+    vault, known, written = search.Vault(brain), search._known, []
+    vault.sync()
+
+    def known_and_then_replaced(db):
+        found = known(db)
+        with closing(sqlite3.connect(index(brain), timeout=0.1)) as other, suppress(sqlite3.OperationalError):  # locked, as it has to be
+            for table, column in (("notes", "id"), ("words", "rowid"), ("files", "note"), ("errors", "note"), ("anchors", "note")):
+                other.execute(f"UPDATE {table} SET {column} = {column} + 100")
+            other.commit()
+            written.append(1)
+        return found
+
+    monkeypatch.setattr(search, "_known", known_and_then_replaced)
+    assert len(vault.search("pay button")) == len(vault.by_file("src/app.py")) == 3
+    assert len(vault.by_error("ReferenceError: pay is not defined")) == 3
+    assert not written
 
 
 # --- the order

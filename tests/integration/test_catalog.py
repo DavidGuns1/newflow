@@ -3,6 +3,7 @@
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -230,6 +231,15 @@ def test_an_interrupted_build_leaves_nothing_half_made(small, monkeypatch):
         index.names()
     monkeypatch.setattr(index, "_fill", fill)
     assert index.names()["skill"] == ["canvas", "ponytail-debt"]
+
+
+def test_nobody_makes_the_index_anew_during_a_question(small):
+    """`newflow update` at the same moment: the numbers of the entries would lead to other texts, or to none."""
+    with index._index() as (db, entries):
+        other = sqlite3.connect(paths.state() / "catalog.db", timeout=0.1, isolation_level=None)
+        with closing(other), pytest.raises(sqlite3.OperationalError, match="locked"):
+            other.execute("drop table entries")
+        assert [row for row, in db.execute("select rowid from entries")] == list(entries) != []
 
 
 def test_commands_that_start_together_all_answer(small):

@@ -192,8 +192,7 @@ def _map(root: Path) -> Answer:
         return "fail", "Graphify is not installed", INSTALL
     if tools.numbers(program.version) < tools.numbers(pin):
         lost = "" if program.has_lookup else ", it does not know `graphify def` and `graphify callers`"
-        fix = f"OWNER: Graphify старше проверенного, он общий для всех проектов. Обновить: {tools.renew_graphify()}"
-        return "warn", f"Graphify {program.version} is older than the checked {pin}{lost}", fix
+        return "warn", f"Graphify {program.version} is older than the checked {pin}{lost}", machine.ask_to_renew()
     if not _here(root, machine.MAP):
         busy, said = machine.last_drawing(root) or (0, "")
         if busy:

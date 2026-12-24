@@ -276,10 +276,14 @@ def test_a_note_without_words_in_its_error_is_not_indexed(db):
     "webpack ", "exit ", "for more information", "run with --a", "failed at the ", "emitted error event on a", "@1",
 ])
 def test_hostile_text_takes_time_in_proportion_to_its_length(db, piece):
+    """Four times the text takes four times as long, and not sixteen times. No number of seconds would be right on every computer."""
     record(db, "error a_a_ failed", "error error error error error", "webpack exit alpha Aa")
-    text = piece * (200_000 // len(piece))
-    started = time.process_time()
-    found(db, text)
-    errors.add(db, 9, text)
-    errors.add(db, 10, f"alpha {text}: beta")
-    assert time.process_time() - started < 4
+    took = []
+    for length in (50_000, 200_000):
+        text = piece * (length // len(piece))
+        started = time.process_time()
+        found(db, text)
+        errors.add(db, 9, text)
+        errors.add(db, 10, f"alpha {text}: beta")
+        took.append(time.process_time() - started)
+    assert took[1] < 9 * took[0] + 0.5, took

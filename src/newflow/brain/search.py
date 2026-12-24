@@ -109,8 +109,7 @@ class Vault:
                 self._index.parent.mkdir(parents=True, exist_ok=True)
                 with closing(sqlite3.connect(self._index, timeout=WAIT_SECONDS, isolation_level=None)) as db:
                     if _prepared(db):
-                        self._follow(db, listing, seconds)
-                        return question(db)
+                        return self._follow(db, question, listing, seconds)
             except (OSError, sqlite3.Error) as error:
                 trouble = error
                 if getattr(error, "sqlite_errorcode", 0) & 0xFF not in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB):
@@ -142,22 +141,32 @@ class Vault:
                         found[name] = status.st_mtime_ns, status.st_size
         return found
 
-    def _follow(self, db: sqlite3.Connection, listing: dict[str, tuple[int, int]], seconds: float) -> None:
-        """Files are read before the transaction, so nobody waits for them. One that changes meanwhile has another time and comes again."""
-        known = _known(db)
-        old = {file: stamp for file, (_, stamp, _) in known.items()}
-        if old != listing:
-            new = [file for file, stamp in listing.items() if old.get(file) != stamp]
-            read = self._read(new, listing, seconds)
+    def _follow(self, db: sqlite3.Connection, question: Callable[[sqlite3.Connection], _T], listing: dict[str, tuple[int, int]],
+                seconds: float) -> _T:
+        """The numbers of the notes and the answer come from one state of the index: at any moment another process may write the same notes
+        anew, and then they have other numbers."""
+        written = False
+        while True:
             with db:
-                db.execute("BEGIN IMMEDIATE")
-                changed = json.dumps([*(file for file, stamp in old.items() if listing.get(file) != stamp), *read])
-                for statement in _FORGET:
-                    db.execute(statement, (changed,))
-                for file, note in read.items():
-                    _add(db, file, listing[file], note)
-            known = _known(db)
-        self._files = {id: file for file, (id, _, source) in known.items() if not source.startswith(self._without)}
+                db.execute("BEGIN")
+                known = _known(db)
+                old = {file: stamp for file, (_, stamp, _) in known.items()}
+                if written or old == listing:
+                    self._files = {id: file for file, (id, _, source) in known.items() if not source.startswith(self._without)}
+                    return question(db)
+            self._write(db, old, listing, seconds)
+            written = True
+
+    def _write(self, db: sqlite3.Connection, old: dict[str, tuple[int, int]], listing: dict[str, tuple[int, int]], seconds: float) -> None:
+        """Files are read before the transaction, so nobody waits for them. One that changes meanwhile has another time and comes again."""
+        read = self._read([file for file, stamp in listing.items() if old.get(file) != stamp], listing, seconds)
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            changed = json.dumps([*(file for file, stamp in old.items() if listing.get(file) != stamp), *read])
+            for statement in _FORGET:
+                db.execute(statement, (changed,))
+            for file, note in read.items():
+                _add(db, file, listing[file], note)
 
     def _read(self, files: Sequence[str], listing: dict[str, tuple[int, int]], seconds: float) -> dict[str, Note | None]:
         """A file that is no note is None: it is recorded once and gets its place in the index. One that another program holds at this

@@ -100,9 +100,10 @@ def _index() -> Iterator[tuple[sqlite3.Connection, dict[int, Entry]]]:
     try:
         db = _stored(sources, stamp)
     except (OSError, sqlite3.Error):  # the shell of an IDE may read this folder and not write into it: one index for this one answer
-        db = sqlite3.connect(":memory:")
+        db = sqlite3.connect(":memory:", isolation_level=None)
         _fill(db, sources, stamp)
     with closing(db):
+        db.execute("begin")  # the numbers of the entries and the answer come from one state, even if another command makes the index anew
         rows = db.execute("select rowid, kind, name, description, path, source, read_only, held from entries")
         yield db, {row: Entry(kind, name, about, Path(path), source, bool(read_only), held)
                    for row, kind, name, about, path, source, read_only, held in rows}

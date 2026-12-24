@@ -1513,7 +1513,9 @@ def test_an_older_graphify_of_the_owner_is_left_alone(project, computer):
     (computer / "graphify" / "version").write_text("0.9.92", encoding="utf-8")
     pin = tools.pins()["python"]
     command = f"uv tool install --force --exclude-newer {pin['before']} graphifyy=={pin['graphifyy']}"
-    assert [line for line in installer.install(project) if "0.9.92" in line and command in line]
+    lines = installer.install(project)
+    assert [line for line in lines if "0.9.92" in line]
+    assert [line.partition(":")[0] for line in lines if command in line] == ["OWNER"]  # an AI would take it for an order
 
 
 def test_graphify_is_installed_when_it_is_missing(project, monkeypatch):
