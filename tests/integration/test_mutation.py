@@ -116,6 +116,10 @@ def anything(app):
     assert app.price(200, True) is not None
 
 
+def the_smaller(app):
+    assert app.price(1, 2) == 1
+
+
 STRONG = {"the_edge": the_edge, "a_member": a_member, "a_stranger": a_stranger}
 LINES = {"the_edge": {1, 2, 4}, "a_member": {1, 2, 3}, "a_stranger": {1, 2, 4}}  # of PRICE
 
@@ -217,8 +221,8 @@ def test_chance_chooses_among_all_files(project, monkeypatch):
 
 @pytest.mark.parametrize(("killed", "checked", "chosen", "ok"), [
     (30, 50, 50, True), (29, 50, 50, False), (3, 5, 5, True), (2, 5, 5, False),
-    (3, 4, 4, True), (2, 4, 4, False), (0, 1, 1, True), (0, 2, 2, False), (1, 2, 2, True),
-    (3, 3, 50, False), (3, 4, 50, False), (5, 5, 50, True), (4, 4, 5, True), (0, 0, 5, False),
+    (3, 4, 4, True), (2, 4, 4, False), (0, 1, 1, False), (1, 1, 1, True), (0, 2, 2, False), (1, 2, 2, True), (0, 1, 2, False),
+    (3, 3, 50, False), (3, 4, 50, False), (5, 5, 50, True), (4, 4, 5, True), (0, 0, 5, False), (0, 0, 0, True),
 ])
 def test_when_it_is_enough(killed, checked, chosen, ok):
     assert mutation.enough(killed, checked, chosen, Limits()) is ok
@@ -253,9 +257,21 @@ def test_a_line_that_no_test_runs_needs_no_run_to_survive(check):
 
 
 def test_one_place_that_no_test_runs_is_allowed_when_there_are_few(check):
-    program = Program(a_stranger=a_stranger, lines={"a_stranger": {1, 2, 4}})
-    step = check(program, "def price(total, member):\n    if member:\n        total += total\n    return total\n", lines={3})
-    assert (step.ok, numbers(step)) == (True, (0, 1, 1))
+    text = "def price(total, member):\n    if member:\n        total += total\n    return total\n"
+    step = check(Program(a_stranger=a_stranger, lines={"a_stranger": {1, 2, 4}}), text, lines={3, 4})
+    assert (step.ok, numbers(step)) == (True, (1, 2, 2))
+    step = check(Program(a_stranger=a_stranger, lines={"a_stranger": {1, 2, 4}}), text, lines={3})
+    assert (step.ok, numbers(step)) == (False, (0, 1, 1)), "the only one is not the one that may be missed"
+
+
+def test_a_small_function_whose_tests_compare_nothing(check):
+    """It has one place for a break. Its tests of every level only called it, and the wrong answer went to the main branch."""
+    text = "def price(total, member):\n    return min(total, member)\n"
+    step = check(Program(calls_it=lambda app: app.price(1, 2)), text)
+    assert (step.ok, numbers(step)) == (False, (0, 1, 1))
+    assert "noticed 0 of 1 " in step.failures[0] and "src/app.py:2: `return min(total, member)`" in step.failures[1]
+    step = check(Program(looks_at_it=the_smaller), text)
+    assert (step.ok, numbers(step)) == (True, (1, 1, 1))
 
 
 def test_a_line_that_coverage_does_not_know_gets_all_tests_of_its_file(check):

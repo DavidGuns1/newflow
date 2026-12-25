@@ -19,7 +19,7 @@ from newflow import paths, textio
 from newflow.brain import notes
 from newflow.brain.notes import Note
 from newflow.errors import NewflowError
-from newflow.mask import HIDDEN, mask
+from newflow.mask import HIDDEN, prose
 
 FOLDERS = ("lessons", "decisions", "handoffs")
 PLACES = {"decision": ("decisions", "D"), "handoff": ("handoffs", "H")}  # everything else is a lesson
@@ -123,7 +123,7 @@ def walk(folder: Path) -> Iterator[tuple[Path, bool]]:
 def log(root: Path, line: str) -> None:
     """One line in brain/log.md, which only the owner reads."""
     file = place(root / "brain", "log.md")
-    entry = f"- {time.strftime('%Y-%m-%d %H:%M')} {' '.join(_safe(line).split())}"
+    entry = f"- {time.strftime('%Y-%m-%d %H:%M')} {_safe(' '.join(line.split()))}"
     with _alone():
         text = textio.read_text(file) or ""
         newline = "\r\n" if "\r\n" in text else "\n"
@@ -224,7 +224,7 @@ def _mark(note: Note, **changes: str | int) -> Note:
 
 
 def _safe(text: str) -> str:
-    return mask(notes.whole(text))
+    return prose(notes.whole(text))
 
 
 def _mask(note: Note) -> None:

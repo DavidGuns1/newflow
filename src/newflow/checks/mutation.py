@@ -61,8 +61,12 @@ def step(root: Path, tree: str, changes: Sequence[Change], suites: Sequence[Suit
 
 
 def enough(killed: int, checked: int, chosen: int, limits: Limits) -> bool:
-    """`chosen`: how many had to be checked. When most of a few were not, the good ones among them prove nothing."""
-    return checked >= _least(chosen) and (killed * 100 >= limits.mutation_killed * checked or (checked < 5 and checked - killed <= 1))
+    """`chosen`: how many had to be checked. When most of a few were not, the good ones among them prove nothing.
+
+    Of a few breaks one may be missed, but never all of them: tests that notice nothing may as well compare nothing.
+    """
+    one_missed = checked < 5 and checked - killed <= 1 and killed > 0
+    return checked >= _least(chosen) and (killed * 100 >= limits.mutation_killed * checked or one_missed)
 
 
 def _least(chosen: int) -> int:

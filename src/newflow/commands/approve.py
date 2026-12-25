@@ -13,14 +13,14 @@ from pathlib import Path
 
 from newflow import __version__, config, gitx, paths, textio
 from newflow.brain import store
-from newflow.checks import baseline
+from newflow.checks import baseline, gitleaks
 from newflow.checks.report import Report
 from newflow.config import Config
 from newflow.errors import NewflowError
 from newflow.flow import Flow
 from newflow.guard import owner, policy
 from newflow.guard.policy import Snapshot
-from newflow.mask import mask
+from newflow.mask import prose
 from newflow.turn import finish, runs
 
 FILES = 30  # names in one question
@@ -34,7 +34,7 @@ def run(args: argparse.Namespace) -> int:
     root = paths.find_root()
     if not (root / ".git").exists():
         raise owner.not_here(root)
-    print(*(_rules(root) if args.once is None else _once(root, mask(owner.clean(args.once)))), sep="\n")
+    print(*(_rules(root) if args.once is None else _once(root, prose(owner.clean(args.once)))), sep="\n")
     return 0
 
 
@@ -166,6 +166,11 @@ def _once(root: Path, reason: str) -> list[str]:
     names = sorted(path for path in finish.paths_between(root, old, tree) if not gitx.is_note(path))
     if not names or finish.checked(root, key):
         return [f"Пропускать нечего: {'всё, что лежит в папке, уже прошло' if names else 'в папке нет изменений, которые ждут проверки'}."]
+    if keep := [*(f"{name} (пароли)" for name in gitleaks.env_files(root, gitx.files(root, tree).keys() & {*names})),
+                *(f"{name} (отдельный репозиторий git)" for name in gitx.lone_repositories(root, old, tree))]:
+        raise NewflowError(f"этого в git быть не должно: {', '.join(keep)}",
+                           "Попросите ИИ внести это в .gitignore, потом повторите команду. Если паролей там нет, строка для такого файла "
+                           "нужна в .gitleaksignore.")
     owner.confirm([
         f"Без тестов пройдут эти файлы, точно в таком виде, как сейчас ({len(names)}):", "",
         *(f"- {owner.short(name)}" for name in names[:FILES]), *([f"- и ещё {len(names) - FILES}"] if len(names) > FILES else []), "",

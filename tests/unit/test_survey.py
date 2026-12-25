@@ -5,15 +5,6 @@ import pytest
 from newflow.install import survey
 
 
-@pytest.mark.parametrize(("name", "secret"), [
-    (".env", True), (".env.local", True), (".env.production", True), (".env.test.local", True), ("prod.env", True), (".ENV", True),
-    ("Prod.Env", True), (".env.a\nb", True), (".env.example", False), (".env.SAMPLE", False), (".env.local.template", False),
-    ("prod.env.dist", False), (".env.defaults", False), ("env.py", False), (".environment", False), ("my.env.py", False),
-])
-def test_names_of_files_with_passwords(name, secret):
-    assert bool(survey.ENV_FILE.fullmatch(name)) == secret
-
-
 @pytest.mark.parametrize(("name", "folder"), [
     ("venv/pyvenv.cfg", "/venv"), ("api/env/pyvenv.cfg", "/api/env"), ("target/CACHEDIR.TAG", "/target"),
     ("target/.rustc_info.json", "/target"), ("target/classes/a/Main.class", "/target"), ("target/maven-status/a/b.lst", "/target"),

@@ -72,9 +72,9 @@ def test_the_words_of_the_owner(main, lesson, person, newflow):
     put(main, block.RULES, "- old\r\n- last")
     quietly(main, "add", ".")
     quietly(main, "commit", "-q", "-m", "rules")
-    assert newflow(lesson.id, f"Цены\nтолько\x1b[2K в копейках{hidden} \u202e{approving.KEY}")[0] == 0
+    assert newflow(lesson.id, f"Цены\nтолько\x1b[2K в копейках{hidden} \u202e{approving.KEY}, пароль от кассы: lena1987")[0] == 0
     line = rules(main).removeprefix("- old\r\n- last\r\n")
-    assert re.fullmatch(r"- Цены только \[2K в копейках [\x20-\x7e]+\r\n", line) and "sk_live" not in line
+    assert re.fullmatch(r"- Цены только \[2K в копейках [\x20-\x7e]+, пароль от кассы: \*\*\*\r\n", line) and "sk_live" not in line
     assert line[:-2] in person.asked[0], "what is written is what was shown"
 
 

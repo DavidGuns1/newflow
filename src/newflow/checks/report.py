@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Self
 
 from newflow.errors import NewflowError
@@ -49,6 +49,7 @@ class Request(_Stored):
     ide: str
     rules: str = ""  # commit to take settings and baseline from, "" = main branch
     seed: int = 0  # for the choice of mutants
+    strangers: list[str] = field(default_factory=list)  # files in it that no chat has written, as far as the hooks know
 
 
 @dataclass

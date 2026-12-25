@@ -16,7 +16,7 @@ from newflow import config, gitx, textio
 from newflow.brain import notes, store
 from newflow.brain.notes import Note
 from newflow.errors import NewflowError
-from newflow.turn import done, draft, finish, runs
+from newflow.turn import done, draft, finish, going, runs
 from newflow.turn.lock import listed
 from newflow.turn.start import TRAILER
 
@@ -37,7 +37,13 @@ def pause(root: Path, did: str, left: str, next: str, branch: str | None) -> str
             missing = [option for option, text in (("--did", did), ("--left", left), ("--next", next)) if not text]
             problems += [f"{', '.join(missing)} missing: write for somebody who has not seen this chat"] if missing else []
         if branch is not None:
-            problems += [*_in_the_way(root, here, branch), *([refusal] if refusal else [])]
+            problems += _in_the_way(root, here, branch)
+            if refusal:
+                problems.append(refusal)
+            else:
+                tree = gitx.work_tree(root)
+                problems += going.in_the_way(root, gitx.head(root) or "", tree)
+                problems += going.refusal(going.strangers(root, flow, done._last_hook(flow), tree)[0])
             if not (files or refusal or did or left or next):
                 problems.append("there is nothing to put aside: no file differs from the last commit")
         if problems:

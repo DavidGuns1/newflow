@@ -27,7 +27,6 @@ _VENV, _DOTNET = re.compile(r"^pyvenv\.cfg$"), re.compile(r"\.(?:dll|exe|pdb)$|^
 MIXED = {"dist": _BUILT, "build": _BUILT, "out": _BUILT, "venv": _VENV, "env": _VENV, "bin": _DOTNET, "obj": _DOTNET,
          "target": re.compile(r"^(?:CACHEDIR\.TAG|\.rustc_info\.json)$|^(?:classes|maven-status)/")}
 BIG = 50_000_000  # bytes; gitleaks counts a megabyte as a million
-ENV_FILE = re.compile(r"(.*\.env|\.env\..+)(?<!\.example)(?<!\.sample)(?<!\.template)(?<!\.dist)(?<!\.defaults)", re.IGNORECASE | re.DOTALL)
 APART = {
     "key": "Похоже, здесь лежат ключи или пароли: {}. Эти файлы внесены в .gitignore и в git не попали. "
            "Ключ в коде лучше перенести в .env. Если это не ключ, уберите строку из .gitignore.",
@@ -93,7 +92,7 @@ def look(root: Path, leaks: Mapping[str, str] = {}) -> Survey:
     seen, used = ({folder for name in names for folder in name.split("/")[:-1]} for names in (new, tracked))
     decided = used | _mentioned(root, [*tracked, *new])
     junk = [*(name for name in JUNK if name in seen - used), *(name for name in generated(new) if name.rpartition("/")[2] not in decided)]
-    found = Survey([], ignored, junk, {}, [], {}, [name for name in tracked if name not in states and _secret(name, leaks)],
+    found = Survey([], ignored, junk, {}, [], {}, [name for name in tracked if name not in states and _secret(root, name, leaks)],
                    [name for name in JUNK if name not in used and not _settled(root, name)])
     for name, state in states.items():
         if _inside(name, junk):
@@ -268,11 +267,11 @@ def _reason(root: Path, name: str, leaks: Mapping[str, str]) -> str:
         size = (root / name).lstat().st_size
     except (FileNotFoundError, NotADirectoryError):  # deleted, or its path is too long for Windows: then git names it
         return ""
-    return "key" if _secret(name, leaks) else "large" if size > BIG else leaks.get(_plain(name), "")
+    return "key" if _secret(root, name, leaks) else "large" if size > BIG else leaks.get(_plain(name), "")
 
 
-def _secret(name: str, leaks: Mapping[str, str]) -> bool:
-    return leaks.get(_plain(name)) == "key" or ENV_FILE.fullmatch(name.rpartition("/")[2]) is not None
+def _secret(root: Path, name: str, leaks: Mapping[str, str]) -> bool:
+    return leaks.get(_plain(name)) == "key" or bool(gitleaks.env_files(root, [name]))
 
 
 def _plain(name: str) -> str:

@@ -468,6 +468,7 @@ def test_dependencies_large_files_and_foreign_repositories_stay_out(folder, comp
     assert git(folder, "status", "--short") == ""
     ignored = (folder / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert {"node_modules/", "__pycache__/", "/env/", r"/сайт \[1]/build/", "graphify-out/", "*.newflow-tmp", "/чужой/"} <= {*ignored}
+    assert {".DS_Store", "Thumbs.db", "desktop.ini"} <= {*ignored}, "a system leaves them, and nobody shall be asked whose they are"
     assert "данные [1] #!.bin" in lines
     assert "__pycache__/, /env/, /сайт [1]/build/" in owner(lines.split("\n"))
     assert json.loads((computer / "gitleaks" / "read.json").read_text(encoding="utf-8")) == [
@@ -574,6 +575,20 @@ def test_passwords_and_large_files_are_kept_out_in_every_state(project, monkeypa
     assert (project / ".env.production").read_text(encoding="utf-8") == "A=2\n"
     told = owner(lines)
     assert all(name in told for name in ("old.env", "old.bin", ".env.production", "sub/Prod.ENV", "new.bin", "same.env"))
+
+
+def test_a_file_that_holds_no_passwords_although_its_name_says_so(project):
+    """Vite and others keep public settings in such files. One line, the same as for `newflow done` and `git push`."""
+    put(project, "old.env", "TITLE=shop\n")
+    git(project, "add", ".")
+    git(project, "commit", "-qm", "second")
+    put(project, ".gitleaksignore", "old.env:env-file:1\nweb/.env:env-file:1\n")
+    put(project, "old.env", "TITLE=Shop\n")
+    put(project, "web/.env", "TITLE=shop\n")
+    put(project, "api/.env", "DB_PASSWORD=1\n")
+    told = owner(installer.install(project))
+    assert files_of(project, "HEAD~1") == [".gitleaksignore", "old.env", "web/.env"]
+    assert "api/.env" in told and "web/.env" not in told and "old.env" not in told
 
 
 @pytest.mark.parametrize("known", [True, False])

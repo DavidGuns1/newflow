@@ -19,7 +19,7 @@ from newflow.config import Config
 from newflow.errors import NewflowError
 from newflow.guard import owner
 from newflow.install import block, machine, pieces
-from newflow.mask import mask
+from newflow.mask import prose
 from newflow.turn import finish
 
 LONGEST = 240  # characters of a line that is made of a lesson
@@ -59,7 +59,7 @@ def _promote(root: Path, settings: Config, id: str, text: str) -> list[str]:
     if library.active("ponytail") is None:
         raise NewflowError("на этом компьютере нет библиотеки, без неё общий текст потерял бы часть правил", "Сначала newflow install.")
     said = text or textwrap.shorten(": ".join(filter(None, (note.title, note.fix))), LONGEST, placeholder="...")
-    line = f"- {mask(owner.clean(said))}"
+    line = f"- {prose(owner.clean(said))}"
     file = pieces.place(root, block.RULES)
     if all(line in (textio.read_text(place) or "").splitlines() for place in (file, pieces.place(root, AGENTS))):
         return ["Такое правило уже есть."]

@@ -21,7 +21,7 @@ from newflow.checks import changes, plan
 from newflow.checks.report import ORDER, Report, Request
 from newflow.errors import NewflowError
 from newflow.flow import Flow
-from newflow.mask import mask
+from newflow.mask import prose
 from newflow.turn import draft, runs
 from newflow.turn.runs import Run, Status
 
@@ -63,12 +63,14 @@ def failed(run: Run, report: Report) -> str:
     root = Path(request.root)
     broken = [step for step in report.steps if not step.ok]
     level = broken[0].name if broken else "checks"
+    theirs = [name for name in request.strangers if any(name in failure for step in broken for failure in step.failures)]
+    ask = f" No chat has written {_names(theirs)}: ask the owner before you change that." if theirs else ""
     with closing(Flow(root)) as flow:
         flow.add("level_failed", session=request.session, ide=request.ide, level=level)
         settled = flow.last("settled")
         rows = [row.data["level"] for row in flow.rows("level_failed") if not settled or row.id > settled.id]
         if rows[-ATTEMPTS:] != [level] * ATTEMPTS:
-            return f"`{level}` failed and nothing was committed. Mend the cause, then run `newflow done` again."
+            return f"`{level}` failed and nothing was committed. Mend the cause, then run `newflow done` again.{ask}"
         reached = {step.name: step.ok for step in report.steps}
         lesson = draft.parse(request.draft).note.title if request.draft else request.no_lesson
         path = store.handoff(
@@ -82,7 +84,7 @@ def failed(run: Run, report: Report) -> str:
         flow.add("settled", session=request.session, ide=request.ide, by="draft", until=max(request.until, flow.settled_at()), ref=id)
     return (f"`{level}` has failed {ATTEMPTS} times in a row. Stop: no more attempts, and no weaker tests. What passed, what "
             f"failed and what was not reached is saved in {path.relative_to(root).as_posix()} ({id}). Tell the owner in Russian what does "
-            "not work and why, and ask how to go on.")
+            f"not work and why, and ask how to go on.{ask}")
 
 
 def recover(root: Path) -> None:
@@ -183,6 +185,8 @@ def _settle(run: Run, request: Request) -> str:
     draft.drop(root, request.draft)
     (run.folder / JOURNAL).unlink(missing_ok=True)
     done = f"Committed as {head[:10]} on {gitx.branch(root)}." if head != journal["head"] else "There was nothing left to commit."
+    if head != journal["head"] and request.strangers:
+        done += f" Tell the owner that this is in it too, although no chat has written it: {_names(request.strangers)}."
     return f"Done. {done} " + (f"The lesson is {journal['note']}." if journal["note"] else f"No lesson: {_line(request.no_lesson)}.")
 
 
@@ -250,18 +254,18 @@ def _said(message: str) -> tuple[str, str]:
 
 def _subject(request: Request, note: Note | None) -> str:
     said = _said(request.message)[0] or _line(note.title if note else request.no_lesson)
-    said = textwrap.shorten(mask(said), 100, placeholder="...")
+    said = textwrap.shorten(prose(said), 100, placeholder="...")
     return said if re.match(r"[a-z]+(?:\([^()]*\))?!?: ", said) else f"{KINDS[request.change][0]}: {said}"
 
 
 def _message(request: Request, note: Note | None, subject: str) -> str:
     """The body of the AI stays, also last lines like `Co-Authored-By: ...`; not what begins with `Newflow-`, because CI believes it."""
-    body = "\n".join(line for line in mask(_said(request.message)[1]).split("\n") if not line.lower().lstrip().startswith("newflow-"))
+    body = "\n".join(line for line in prose(_said(request.message)[1]).split("\n") if not line.lower().lstrip().startswith("newflow-"))
     above, _, last = body.strip("\n").rpartition("\n\n")
     if not all(re.match(r"[A-Za-z][\w-]*: \S", line) for line in last.split("\n")):  # git wants all lines of this kind together
         above, last = f"{above}\n\n{last}".strip("\n"), ""
     lines = [f"Newflow-Change: {request.change}"] if request.change else []
-    lines += [f"Newflow-Lesson: {note.id}" if note else f"Newflow-No-Lesson: {mask(_line(request.no_lesson))}"]
+    lines += [f"Newflow-Lesson: {note.id}" if note else f"Newflow-No-Lesson: {prose(_line(request.no_lesson))}"]
     lines += [f"Newflow-Proof: {_line(file)}={_line(test)}" for file, test in request.proof.items()]
     return "\n\n".join(filter(None, [subject, above, "\n".join(filter(None, [*lines, last]))]))
 

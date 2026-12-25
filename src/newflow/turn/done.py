@@ -11,8 +11,8 @@ from pathlib import Path
 from newflow import config, gitx, mask, textio
 from newflow.checks.report import Request, render
 from newflow.errors import NewflowError
-from newflow.flow import Flow, Row, covered
-from newflow.turn import draft, finish, runs
+from newflow.flow import Flow, Row
+from newflow.turn import draft, finish, going, runs
 from newflow.turn.draft import Draft
 from newflow.turn.runs import Run, Status
 
@@ -120,7 +120,9 @@ def _begin(root: Path, flow: Flow, wishes: Wishes) -> str:
     until = time.time()  # before the look at the folder: a later edit must not count as checked
     tree, base, head = gitx.work_tree(root), gitx.base(root) or "", gitx.head(root) or ""
     key = gitx.code_key(root, tree)
-    reasons = list(_in_the_way(root, head, tree))
+    hook = _last_hook(flow)
+    theirs, unseen = going.strangers(root, flow, hook, tree)
+    reasons = [*_in_the_way(root, head, tree), *going.in_the_way(root, base, tree), *going.refusal(theirs)]
     lesson, unreadable = None, False
     try:
         lesson = draft.load(root)
@@ -138,7 +140,7 @@ def _begin(root: Path, flow: Flow, wishes: Wishes) -> str:
     plan = finish.needs(root, base, tree, change if change in draft.CHANGES else "fix")
     known = bool(head) and gitx.code_key(root, "HEAD") == key and finish.checked(root, key) is not None
     needed = not (plan.nothing or known)
-    recall = _asked_memory(flow)
+    recall = bool(flow.rows("recall", after=flow.done_at()))
 
     if lesson and wishes.no_lesson:
         reasons.append(f"{draft.NAME} is filled in, and --no-lesson says there is no lesson: delete the file, or leave the option out")
@@ -151,6 +153,8 @@ def _begin(root: Path, flow: Flow, wishes: Wishes) -> str:
         if change not in draft.CHANGES and (wishes.no_lesson or unreadable):
             reasons.append(f"--change is missing: {', '.join(draft.CHANGES)}")
         reasons += draft.unpaired(proof)
+    if needed:
+        reasons += going.hidden(root, base, tree)
     if needed and plan.code and not recall:
         reasons.append("nobody has asked the past lessons since the last `newflow done`: "
                        'newflow recall "<owner\'s words + symptom and likely cause in English>"')
@@ -158,7 +162,7 @@ def _begin(root: Path, flow: Flow, wishes: Wishes) -> str:
         raise NewflowError("not accepted yet:\n" + "\n".join(f"- {reason}" for reason in reasons),
                            "Mend all of it, then run `newflow done` again.")
 
-    session, ide = (row.session, row.ide) if (row := _last_hook(flow)) else ("", "")
+    session, ide = (hook.session, hook.ide) if hook else ("", "")
     if not needed and not lesson and not finish.paths_between(root, head, tree):
         flow.add("settled", session=session, ide=ide, by="done", until=until, ref=head)
         return f"Nothing is left to do: {head[:10]} is checked, and the folder has no other change."
@@ -168,7 +172,7 @@ def _begin(root: Path, flow: Flow, wishes: Wishes) -> str:
     run = runs.create(root, Request(
         id=runs.new_id(root), root=str(root), base=base, tree=tree, change=change, proof=proof, until=until, recall=recall,
         draft=lesson.text if lesson else "", no_lesson=why, message=wishes.message, session=session, ide=ide,
-        seed=secrets.randbelow(1 << 31)))
+        seed=secrets.randbelow(1 << 31), strangers=unseen))
     run.start(step="" if needed else "commit")
     return ""
 
@@ -252,9 +256,3 @@ def _in_the_way(root: Path, head: str, tree: str) -> Iterator[str]:
     if hidden := unseen & changed:
         yield (f"git was told not to look at {', '.join(sorted(hidden))}, and that is changed: undo the change, or, when it belongs "
                "into the commit, `git update-index --no-assume-unchanged --no-skip-worktree <file>`")
-
-
-def _asked_memory(flow: Flow) -> bool:
-    """Since the last `done`: a pause in between ends no work."""
-    ends = [covered(row) for row in flow.rows("settled") if row.data["by"] == "done"]
-    return bool(flow.rows("recall", after=ends[-1] if ends else 0.0))

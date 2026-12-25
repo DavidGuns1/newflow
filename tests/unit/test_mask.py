@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from newflow.mask import end, mask
+from newflow.mask import end, mask, prose
 
 # Put together from pieces: a whole key in this file would stop our own push check and the one of GitHub.
 MIX = "aB3dE6gH9jK2mN5pQ8sT1vW4yZ7"
@@ -371,6 +371,75 @@ ORDINARY = [
 @pytest.mark.parametrize("text", ORDINARY, ids=lambda text: ascii(text[:40]))
 def test_ordinary_text_stays(text):
     assert mask(text) == text
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("Вписать пароль от базы: lena1987 и перезапустить", "Вписать пароль от базы: *** и перезапустить"),
+    ("Пароль lena1987 не подходит", "Пароль *** не подходит"),
+    ("пароль от почты отдела продаж — Qwerty123", "пароль от почты отдела продаж — ***"),
+    ("паролем для входа был «лена1987»", "паролем для входа был «***»"),
+    ("the password for the database is hunter2, ask Lena", "the password for the database is ***, ask Lena"),
+    ("DB password (hunter2) stands in the code", "DB password (***) stands in the code"),
+    ("- password of the admin = 1hunter!\n- done", "- password of the admin = ***\n- done"),
+    ("the password is V3rySecret99.", "the password is ***."),
+    ("the password is 123abc", "the password is ***"),
+    ("the password for the db is aB3/xY9+kLm2", "the password for the db is ***"),
+    ("password for the db -> p(a)ss\"w0rd, then", "password for the db -> ***, then"),
+    ("пароль от базы: lena,1987;x", "пароль от базы: ***"),
+    ('пароль от базы это "моя собака 1987", запомни', 'пароль от базы это "***", запомни'),
+    ("Новый пароль от базы:\n> lena1987\nи всё", "Новый пароль от базы:\n> ***\nи всё"),
+    ("the password\nof the db is\r\nlena1987", "the password\nof the db is\r\n***"),
+    ("password password lena1987", "password password ***"),
+    ("Пароль lena1987 не подходит: app2.py", "Пароль *** не подходит: app2.py"),
+    ("пароль от сервера 192.168.0.1: lena1987", "пароль от сервера 192.168.0.1: ***"),
+    ("password for user2 is hunter2 and this is test_login2", "password for user2 is *** and this is test_login2"),
+    ("password for https://a.test/x1 is hunter2", "password for https:*** is ***"),
+    ("**Пароль от базы:** lena1987", "**Пароль от базы:** ***"),
+    ("- **пароль** — `lena1987`", "- **пароль** — `***`"),
+    ("| Пароль от базы | lena1987 |", "| Пароль от базы | *** |"),
+    ("change the password from lena1987 to petya1987", "change the password from *** to ***"),
+    ("the password from 2026-12-25 is hunter2", "the password from 2026-12-25 is ***"),
+    ("password changed from v1.2.3 to hunter2 in app2.py", "password changed from v1.2.3 to *** in app2.py"),
+    ('password for the db="hunter2 correct horse"', 'password for the db="***"'),
+    ('"Password for the db:" hunter2, `password of user2:` hunter3', '"Password for the db:" ***, `password of user2:` ***'),
+    ("the password is Test_1234, then Python3!", "the password is ***, then Python3!"),
+    ("password for the db: Python3!", "password for the db: ***"),
+    ("The password changed. Now it is hunter2.", "The password changed. Now it is ***."),
+    ("password rotated; new: hunter2", "password rotated; new: ***"),
+    ("the password for the old production database is hunter2", "the password for the old production database is ***"),
+    ("новый пароль будет lena1987, password should be hunter2", "новый пароль будет ***, password should be ***"),
+    ("пароль на сервер2: lena1987", "пароль на ***: ***"),
+    ("пароль поменяли на 19871987", "пароль поменяли на ***"),
+    ("пароль от почты: 19871987", "пароль от почты: ***"),
+    ("пароли: lena1987", "пароли: ***"),
+    (f"password=hunter2 and the password is {MIX}", "password=*** and the password is ***"),
+])
+def test_a_password_in_a_sentence_is_hidden(text, expected):
+    """As people say it to an AI, and as the AI writes it down for the next one: under git."""
+    assert prose(text) == expected == prose(expected)
+
+
+@pytest.mark.parametrize("text", [
+    "the password is wrong", "пароль от базы: спросить у владельца", "пароль от базы: L-20261224-1012", "passwords become argon2id",
+    "the password hash is sha256, later argon2id", "пароль от 1 до 8 знаков", "password check: tests/unit/test_login2.py:12",
+    "the password reset: app2.py", "password test_login2 fails", "the password is 8 characters long", "пароль — в base64",
+    "password takes 100ms", "пароль проверяется в login2: он там", "the page for the password of user2 is slow",
+    "the password form is in web/login2.test.tsx:40", "the password docs: https://a.test/x1", "Password reset\n2fa_code is separate",
+    "the password lives for 30 min, see `v1.2.3`", "the password hash is argon2id.", "the password check fails. Error: E12345",
+    "password is 'v1.2.3', (sha256)", "паролем был «sha256»", "пароль для входа: `test_login2`;",
+    "password reset, see: #12345", 'the password is "wrong", and 500 comes back', "the last change of the password was 2026-12-25",
+])
+def test_a_sentence_about_passwords_stays(text):
+    assert prose(text) == text
+
+
+@pytest.mark.parametrize("piece", ["password ", "password is ", "password = ", "пароль от ", "password=", "password a1", "password (",
+                                   "is ", "password\t \t", "password: 1", "a1", "password\n", "password is \n", "password '",
+                                   "password: «a1", "password a1.", "password a\n:", "password a b1 ", "password a:b "], ids=ascii)
+def test_a_hostile_sentence_takes_time_in_proportion_to_its_length(piece):
+    began = time.perf_counter()
+    prose(piece * (100_000 // len(piece)))
+    assert time.perf_counter() - began < 20
 
 
 def test_masking_twice_changes_nothing():

@@ -133,6 +133,21 @@ def much_work(root: Path) -> None:
     (root / ".env").write_bytes(b"NAME=value\n")
 
 
+def test_what_must_not_get_into_git_does_not_go_to_a_branch(kit):
+    """The folder would lose the passwords that the program needs, and the branch may be pushed."""
+    git(kit, "init", "-q", "inner")
+    textio.write_text(kit / "inner/a.py", "x = 1\n")
+    git(kit / "inner", "add", ".")
+    git(kit / "inner", "commit", "-qm", "theirs")
+    textio.write_text(kit / "api/prod.env", "DB_PASSWORD=lena1987\n")
+    before = state(kit)
+    with pytest.raises(NewflowError) as caught:
+        pause.pause(kit, *WORDS, "wip/x")
+    assert "api/prod.env: " in caught.value.message and "inner is a git repository" in caught.value.message
+    assert state(kit) == before
+    assert "Saved as" in pause.pause(kit, *WORDS, None), "a record is always possible"
+
+
 def test_every_byte_comes_back(kit):
     committed = content(kit) | {".env": b"NAME=value\n"}
     head = git(kit, "rev-parse", "HEAD")

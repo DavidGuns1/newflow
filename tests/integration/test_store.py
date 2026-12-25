@@ -276,6 +276,15 @@ def test_a_secret_at_the_cut_of_a_long_title_is_hidden(project):
     assert "ghp_" not in store.open_handoffs(project)[0].path.read_text(encoding="utf-8")
 
 
+def test_a_password_in_a_sentence_gets_into_no_note(project):
+    """The text of a handoff is its name too, and all of that is under git."""
+    path = store.handoff(project, did="", left="Вписать пароль от базы: lena1987 в настройки", next="the password is\nhunter2", facts={},
+                         draft=False)
+    store.log(project, "пауза: новый пароль от базы:\n\n  lena1987")
+    text = path.name + "".join(file.read_text(encoding="utf-8") for file in (path, project / "brain/log.md"))
+    assert text.count("***") >= 4 and not re.search("lena|1987|hunter", text), text
+
+
 def test_the_newest_handoff_comes_first(project, midnight):
     for number in range(11):
         store.handoff(project, did="", left=f"part {number}", next="", facts={}, draft=False)

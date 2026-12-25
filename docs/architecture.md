@@ -42,7 +42,7 @@ src/newflow/
   hooks/            entry point and handlers of `newflow hook <ide>`
   install/          installer, uninstaller, detection of languages and tests, doctor
   brain/            notes, search, recorded errors, hints, health check, Obsidian views
-  turn/             lesson draft, done, pause, start, the lock at the end of an answer
+  turn/             lesson draft, done, pause, what a commit must not take along, start, the lock at the end of an answer
   checks/           what changed, what it requires, the six levels, the report
   guard/            git lock, push check, owner confirmation, what weakens the rules, CI
   catalog/          library download, filter, index, find/show/map, updates
@@ -124,6 +124,8 @@ def diff(root: Path, old: str, new: str) -> list[FileDiff]
 def code_key(root: Path, tree: str) -> str                    # sha256 over (path, file mode, blob) of everything except the notes in brain/ and .newflow/contract/interface.json
 def commit(root: Path, message: str, paths: Sequence[str]) -> str     # runs the project's own hooks; fallback identity when none is set;
                                                                       # what is staged of other paths stays staged
+def unstaged(root: Path) -> set[str]                          # files with changes that nobody has staged, new files among them
+def lone_repositories(root: Path, old: str, new: str) -> list[str]    # new repositories inside this one that .gitmodules does not name
 
 @dataclass(frozen=True)
 class FileDiff:
@@ -141,11 +143,13 @@ class Flow:
     def rows(self, kind: str | None = None, *, session: str | None = None, after: float = 0.0) -> list[Row]
     def last(self, kind: str, *, session: str | None = None) -> Row | None
     def settled_at(self) -> float         # moment covered by the newest `settled` row, else 0.0. No row is later than now: a clock may be set back
+    def done_at(self) -> float            # the same for the newest `newflow done` alone: a pause in between ends no work
     def edits(self, session: str) -> dict[str, float]         # path -> time, only edits after settled_at()
     def close(self) -> None
 
 # mask.py, tokens.py
 def mask(text: str) -> str                # before the text is cut: half a key is not recognised any more
+def prose(text: str) -> str               # also "the password is X": for what people and AIs write down, since that goes into git
 def end(text: str, limit: int) -> str     # the masked end of an output, for a message
 def estimate(text: str) -> int            # ASCII characters / 4 + other characters / 2, rounded up
 def cut(text: str, limit: int) -> str     # whole lines, at most `limit` tokens
@@ -292,9 +296,22 @@ Order: `static`, `unit`, `integration`, `contract`, `proof`, `e2e`, `mutation`. 
 - `contract`: the interface of the old and the new tree is computed the same way and compared; tests of the level pass.
 - `proof`: `fix` and `feature`: old sources, new tests, at least one test must fail that passes with the new sources. One from the baseline counts too: it was mended. `refactor`: all tests pass on the old sources too, and the interface is unchanged.
 - Files without line data (browser code, other languages): the file alone is rolled back and at least one test of the level must fail; for a refactoring at least one of up to three broken versions must be caught.
-- `mutation`: at most 50 random mutants on changed lines of code; fast tests only; killed / checked ≥ 60%, or one survivor allowed when there are fewer than five.
+- `mutation`: at most 50 random mutants on changed lines of code; fast tests only; killed / checked ≥ 60%; when there are fewer than five, one may survive, but not the only one: a small new function gives a single break, and tests that only call it notice none.
 
 Which analysers and suites there are: the installer writes down what `install/detect.py` finds. A project may be empty then, or get a second language or a lock file later, and `static` would pass without its analysers. So `newflow done` first compares what `detect` finds now with what it finds in the last commit before the kit, and adds what is new to the end of `config.toml`: not what the file names already, and not what stood there in an earlier commit and is gone, for then the owner allowed that.
+
+A change that needs no test, for example of texts and notes only, gets no report. Before it is committed gitleaks still looks through its files (`static.keys`).
+
+### What a commit takes along
+
+`newflow done` and `newflow pause --branch` commit whatever differs from the last commit. `turn/going.py` says before the checks begin what must not go along and what must not stay behind. Every refusal names the ways out, the harmless one first.
+
+- Files that hold passwords by their name (`gitleaks.env_files`: `.env`, `prod.env`, `.env.local`, but not `.env.example`), when they are new or changed. gitleaks knows the keys of services, not what people make up for their database. The same names are refused at the installation, by `approve --once`, by `git push` and in CI. Two lines in `.gitleaksignore` let them through: `<path>:env-file:1` when the owner says that nothing in the file is secret, and `<commit>:<path>:env-file:1` for one old commit whose passwords have been replaced.
+- A repository inside this one that `.gitmodules` does not name (`gitx.lone_repositories`): every clone would get an empty folder.
+- Somebody else's work (`going.strangers`): a file that lay in the folder in the same state when this chat began (or at the first hook that came through, when a busy computer cut off the one at the start), that no hook has seen a chat write since the last `done`, and that is not staged. The same holds for an older file that this look does not name, unless git had its content then: git ignored it, and the rule has gone since or the branch is another one. (On Windows a file that somebody moves here keeps its age and is asked about as well.) `git add <file>` says that it belongs to the change. What macOS and Windows leave in a folder (`.DS_Store`, `Thumbs.db`, `desktop.ini`) stands in `.gitignore` since the installation. A file that the hooks have seen, but nobody has seen being written, holds nobody: it goes along, and the result names it for the owner.
+- A module that git ignores because of a rule for its folder, such as `lib/` (`going.hidden`), when the code imports it since this change: the tests pass here, and every clone would be broken. The way out is a line such as `!/lib/`, and the refusal names the `.gitignore` in which git listens to it; but when more than code would come along with the folder, for example a table with clients, it is `git add -f <file>`. About a module that is older than the chat `done` asks after that line as well whose it is, for it goes into git for the first time. A rule for the file itself, a line `/<path>` in `.gitignore`, and generated or compiled code are meant so.
+
+What this does not see: without the facts of the hooks nobody can say whose a file is, so nothing is held then (a bare terminal, an IDE that does not trust the folder yet). A file that comes back with `git stash pop` counts as written by the chat. `approve --once` and `pause --branch` do not start gitleaks, for the word of the owner and the way out must not depend on a program that has to be downloaded: `git push` and CI find the keys.
 
 The text of a report has at most 40 lines of 240 characters. The first line of a failure may take 1000 when the failures are few: the way out stands at its end.
 
@@ -316,6 +333,7 @@ class Request:                            # runs/<id>/request.json, written by `
     session: str; ide: str
     rules: str = ""                       # commit to take settings and baseline from, "" = main branch (set by `verify --ci`)
     seed: int = 0                         # for the choice of mutants
+    strangers: list[str] = []             # files in it that no chat has written, as far as the hooks know; the result names them
 ```
 
 `newflow done` writes `runs/<id>/request.json` and starts `newflow run-checks <folder>` with `proc.spawn`. That process owns the result: it writes `status.json` (`phase`: `running`, `passed`, `failed`, `stale`, `crashed`; `step`; `pid`; `seen`) and `report.json`; when everything passed and the checked files did not change, it saves the lesson, commits and adds the `settled` row. It gives a sign of life every five seconds, but it counts as lost only when it is gone: a busy computer may leave it without time for minutes. `done` and `done --wait` only wait (up to 100 seconds, less where an IDE cuts commands earlier), print and mark the result as seen. Before they wait they say on stderr that the checks are running and how to get the result, because an IDE may show nothing more.
@@ -327,7 +345,7 @@ What the guard is for: haste, forgetfulness and shortcuts of an AI or a person i
 - Whose settings count: `gitx.ruled` gives the text of `config.toml` or `baseline.json` from the main branch; before the kit has reached the main branch, from the commit that first added the file; never committed, from the working folder. So one edited line in the working folder cannot make new code count as old. `gitx.main_branch`, `gitx.base`, the engine and the git lock read the rules only this way.
 - `guard/policy.py: weakened(old: Snapshot, new: Snapshot) -> list[str]`. A snapshot is the text of `config.toml`, `baseline.json` and the CI template. Weaker means: a lower limit, a removed or changed test suite or analyser, a new baseline entry, a changed CI template. Adding a suite or a command that has to run before one (`before`), raising a limit and dropping a baseline entry are free.
 - `guard/gitlock.py`: hook `reference-transaction` (state `prepared`, only the main branch; the shell part filters so that other updates cost nothing). Refuses when none of these holds: the commit is already on the main branch of a server (a pushed work branch does not count); it is an ancestor of the old value, or was on the main branch before; the difference needs no tests; there is a passing or owner-skipped report for `code_key` of the new tree. Weakened rules need an approval of exactly this content.
-- `guard/push.py`: `pre-push` runs gitleaks over the outgoing commits on every branch, and asks the lock when a push goes straight into the main branch of a server.
+- `guard/push.py`: `pre-push` runs gitleaks over the outgoing commits on every branch, looks for files that hold passwords by their name, and asks the lock when a push goes straight into the main branch of a server.
 - `checks/gitleaks.py`: what the installation, `static` and the push check share. gitleaks cannot read files with zero bytes, such as UTF-16 of Windows PowerShell, so it gets copies without these bytes; larger ones than 5 MB are named instead. The project's `.gitleaks.toml` counts only at the installation. Where `.gitleaksignore` is a link, gitleaks is not started: it would follow the link, and no note would name what is hidden there.
 - Existing hooks are kept: the original file moves to `<name>.before-newflow` and is called first. A hook that the team keeps in git is never changed: `gitlock.status` names the line that the team adds to it. The folder comes from `git rev-parse --git-path hooks`; a global `core.hooksPath` is never written to.
 - `guard/owner.py: confirm(lines: Sequence[str]) -> None`: raises when the process runs inside an AI shell (known environment variables) or without a terminal; otherwise shows the lines and a random code to type.

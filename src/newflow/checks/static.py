@@ -36,6 +36,16 @@ def findings(root: Path, analysers: Sequence[Analyser]) -> list[Finding]:
     return [finding for finding in found if finding.holds]
 
 
+def keys(root: Path, config: Config, before: str) -> tuple[list[str], list[str]]:
+    """What gitleaks has against a change since `before` that needs no other check: a text may hold a key as well. And what it notes
+    about these files, such as a key that a comment declares a false alarm."""
+    tree = gitx.work_tree(root)
+    changed = [diff.path for diff in gitx.diff(root, before, tree) if diff.status != "D"]
+    found, failures, notes = _analyse(root, tree, [analyser for analyser in config.static if analyser.tool == "gitleaks"], changed=changed)
+    return failures + [_told(finding) for finding in found if finding.path in changed], [
+        note for note in notes if any(path in note for path in changed)]
+
+
 def run(root: Path, config: Config, base: "Baseline", before: str = "", *, same_packages: bool = True) -> Step:
     """`base`: what the project had before the installation, from `baseline.load`. `before`: the commit without this change, "" for none."""
     began, tree = time.monotonic(), gitx.work_tree(root)
@@ -51,12 +61,15 @@ def run(root: Path, config: Config, base: "Baseline", before: str = "", *, same_
         base, said = _with_old_code(root, before, diffs, config.static, base, found, same_packages)
         new = base.forgives(found)
         notes += said
-    failures += [f"{finding.path}:{finding.line}: {finding.tool} {finding.rule}: {finding.message}" if finding.path else finding.message
-                 for finding in new]
+    failures += map(_told, new)
     if not config.static:
         notes.append(f"no analyser is named in {FILE}")
     counts = {analyser.tool: sum(finding.tool == analyser.tool for finding in found) for analyser in config.static}
     return Step("static", not failures, {"found": counts, "known": len(found) - len(new)}, failures, notes, time.monotonic() - began)
+
+
+def _told(finding: Finding) -> str:
+    return f"{finding.path}:{finding.line}: {finding.tool} {finding.rule}: {finding.message}" if finding.path else finding.message
 
 
 def _with_old_code(root: Path, before: str, diffs: Mapping[str, gitx.FileDiff], analysers: Sequence[Analyser], base: "Baseline",

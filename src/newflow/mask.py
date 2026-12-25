@@ -129,6 +129,40 @@ _KEY_HEADER = r"(?:\r?\n|\\r\\n|\\n)[ \t>|]*(?:E[ ]{2,8})?[A-Za-z][A-Za-z-]{1,30
 _CUT_KEY = re.compile(rf"(?:{_KEY_HEADER}){{0,10}}(?:{_KEY_GAP}[A-Za-z0-9+/=]{{16,}})+")
 
 
+# In a sentence of a person or of an AI. A program does not talk like that, and code would lose too much
+_HARMLESS = r"""(?:
+    sha-?(?:1|2|3|224|256|384|512) | md5 | blake[23][bs]? | argon2(?:id?|d)? | pbkdf2 | rsa-?\d{4} | [ehr]s(?:256|384|512)
+  | aes-?(?:128|192|256)(?:-?[cg][bc][cm])? | utf-?(?:8|16|32)(?:[bl]e)? | base(?:32|58|64)(?:url)?
+  | oauth2? | http/?[123] | ipv[46] | python3? | v?\d+(?:\.\d+)+
+  | \d{1,6}(?:[.,]\d+)?(?:ms|s|m|h|d|kb|mb|gb|px|x|th|мс|с|сек|мин|ч|дн|кб|мб|гб|й|я|е|го)                    # a time, a size
+  | \d{4}-\d\d-\d\d(?:t[\d:.+z-]+)? | \d\d?[.:]\d\d(?:[.:]\d{2,4})?                                            # a day, an hour
+  | e\d{3,6} | (?:err|ts|cs)-?\d{3,6} | cve-\d{4}-\d{4,7}                                                      # an error
+  | [ldh]-\d{8}-\d{4}(?:-\d+)? | \#\d+ | test_[a-z]{3,}\w* | https?://\S+                                  # a note, a ticket, a test
+  | (?:[\w.@-]+/)*[\w-]+(?:\.(?:test|spec|config))?\.(?:pyi?|[cm]?[jt]sx?|json|toml|ya?ml|md|txt|css|html?|sql|sh|ps1|go|rs|java|kt|cs
+    |php|rb|ini|cfg|csv|log)(?::\d+)*                                                                       # a file
+  )"""
+_GAP = r"(?: [ \t]{1,9} | [ \t]{0,9}\r?\n[ \t>]{0,9} )"                   # a sentence may go on in the next line
+_WORDS = rf"""[*_`"']{{0,3}} (?: {_GAP} (?: [^\s:=|] | :(?=\S) ){{1,40}} ){{0,6}}?"""
+_PHRASES = [re.compile(rf"""  # for user2: X   of user2 is X   X does not fit. In this order, because X may stand behind another name
+    (?P<head> (?<!\w) (?: парол(?:ь|я|ю|е|ем|и|ей|ям|ями|ях) | password s? | passphrase | passcode ) (?!\w) {between} [(\[]{{0,2}} )
+    (?: (?P<quote> ["'`] ) (?! {_HARMLESS} (?P=quote) ) (?=[^\r\n"'`]{{0,98}}\d) [^\r\n"'`]{{5,99}} (?= (?P=quote) )
+      | (?P<angle> « ) (?! {_HARMLESS} » ) (?=[^\r\n»]{{0,98}}\d) [^\r\n»]{{5,99}} (?= » )
+      | (?! ["'`«]* {_HARMLESS} [.,;:)\]}}»"'`]* (?!\S) ) (?=\S{{0,60}}\d) \S{{5,}} (?<! [.,;:)\]}}»"'] ) )
+""", re.VERBOSE | re.IGNORECASE) for between in (
+    rf"""{_WORDS} [ \t]{{0,9}} [:=|] [*_]{{0,3}} (?: ["'`] [*_]{{0,3}} (?=\s) )? {_GAP}?""",
+    rf"""{_WORDS} {_GAP} (?: [—–→-] | [=-]> | is | are | was | be | to | from | now | equals
+        | это | был | была | будет | теперь | на | с ) {_GAP}""",
+    r"[ \t]{1,9}")]
+
+
+def prose(text: str) -> str:
+    """For what people and AIs write down, and what goes into git with it: also the password is hunter2."""
+    text = mask(text)
+    for phrase in _PHRASES * 2:  # from X to Y
+        text = phrase.sub(lambda found: f"{found['head']}{found['quote'] or found['angle'] or ''}{HIDDEN}", text)
+    return text
+
+
 def mask(text: str) -> str:
     if COLOUR.search(text):  # its last letter hides where a key begins; without it a word may stand there; and `grep` colours half a key
         text = _TOKEN.sub(HIDDEN, COLOUR.sub("\x1b", text)).replace("\x1b", "")

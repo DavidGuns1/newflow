@@ -16,6 +16,8 @@ LARGE = 5_000_000  # bytes; nobody looks through a larger file with NUL bytes, m
 HUGE = 50_000_000  # such a file is not even read
 # Never with the `.gitleaks.toml` of the project: one line there could allow every key
 ALL: Mapping[str, object] = {"extend": {"useDefault": True}}
+ENV_FILE = re.compile(r"(.*\.env|\.env\..+)(?<!\.example)(?<!\.sample)(?<!\.template)(?<!\.dist)(?<!\.defaults)", re.IGNORECASE | re.DOTALL)
+ENV_RULE = "env-file"  # in .gitleaksignore, behind the path: this one holds no passwords
 
 
 def program(place: Path) -> str:
@@ -81,6 +83,18 @@ def behind_nul(root: Path, files: Iterable[tuple[str, str, bytes]], skipped: lis
         if alarms.isdisjoint((everywhere, here)):
             keys.append({**key, "File": name, "Commit": commit, "Fingerprint": here})
     return keys
+
+
+def env_files(root: Path, names: Iterable[str]) -> list[str]:
+    """Those that hold passwords by their name. gitleaks knows the keys of services, not what people make up for their database."""
+    found = sorted(name for name in names if ENV_FILE.fullmatch(name.rpartition("/")[2]))
+    fine = allowed(root) if found else set()
+    return [name for name in found if env_print(name) not in fine]
+
+
+def env_print(name: str) -> str:
+    """The line for .gitleaksignore, in the form of gitleaks."""
+    return f"{name}:{ENV_RULE}:1"
 
 
 def allowed(root: Path) -> set[str]:

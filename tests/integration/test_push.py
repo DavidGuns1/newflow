@@ -113,6 +113,40 @@ def test_a_key_stops_the_push(clone, looked):
     assert row["Fingerprint"] in helps
 
 
+def test_passwords_stop_the_push_by_the_name_of_their_file(clone, looked):
+    """People make them up, so gitleaks finds nothing. The commits are older than the kit, and a later one has taken the file away."""
+    def tried(head: str) -> str | None:
+        return going(clone, f"refs/heads/work {head} refs/heads/work {NONE}")
+
+    commit(clone, "api/.env.example", "DB_PASSWORD=lena1987\n")
+    first = commit(clone, "api/.env", "DB_PASSWORD=lena1987\n")  # the same text: for git both are one blob
+    second = commit(clone, "api/.env", "DB_PASSWORD=lena1988\n")
+    git(clone, "rm", "-q", "--cached", "api/.env")
+    head = commit(clone, ".gitignore", "api/.env\n")
+    why, helps = tried(head).split("\n")
+    assert f"api/.env, commit {first[:10]}, and 1 more" in why and f"--soft {first[:10]}^" in helps, "a reset must go behind the oldest one"
+    assert "lena" not in why + helps and ".env.example" not in why + helps
+    line = helps.partition("write ")[2].partition(" into .gitleaksignore")[0]
+    assert line == f"{first}:api/.env:env-file:1"
+    textio.write_text(clone / ".gitleaksignore", f"{line}\n")
+    assert second[:10] in tried(head)
+    textio.write_text(clone / ".gitleaksignore", f"{line}\n{second}:api/.env:env-file:1\n")
+    assert tried(head) is None
+    textio.write_text(clone / ".gitignore", "")
+    third = commit(clone, "api/.env", "DB_PASSWORD=lena1989\n")
+    assert third[:10] in tried(third), "the old passwords were replaced, these are new ones"
+    textio.write_text(clone / ".gitleaksignore", "api/.env:env-file:1\n")
+    assert "api/.env:env-file:1 is enough" in helps and tried(third) is None
+
+
+def test_passwords_that_the_server_has_already(clone, looked):
+    head = commit(clone, ".env", "DB_PASSWORD=lena1987\n")
+    git(clone, "push", "-q", "origin", "work")
+    assert going(clone, f"refs/heads/work {commit(clone, 'src/b.py')} refs/heads/work {head}") is None
+    git(clone, "rm", "-q", ".env")
+    assert going(clone, f"refs/heads/work {commit(clone, 'src/c.py')} refs/heads/work {head}") is None, "to take them away is right"
+
+
 def merged(root, name, resolution):
     """`work` with a merge of the server's main branch in which this file was in conflict. The head of a function holds a plus."""
     text = "def price(a, b=1 + 1):\n" + "    pass\n" * 9 + "{}\n"
@@ -248,6 +282,23 @@ def test_the_main_branch_of_the_server_gets_only_what_main_has_here(clone, looke
     assert "src/b.py" in refused
     assert "git switch work, newflow done" in refused
     assert going(clone, f"refs/heads/work {work} refs/heads/work {NONE}") is None
+
+
+@pytest.mark.network
+def test_the_way_out_of_a_refused_push_with_passwords(clone):
+    """As the hint says it, with the real hook."""
+    gitlock.install(clone)
+    git(clone, "push", "-q", "origin", "work")
+    commit(clone, ".env", "DB_PASSWORD=lena1987\n")
+    commit(clone, "src/b.py")
+    said = git(clone, "push", "-q", "origin", "work", ok=False)
+    assert "newflow: this push would give away" in said and ".env" in said and "lena1987" not in said
+    for command in ("git reset --soft ", "git rm -q --cached "):
+        assert command in said
+        git(clone, *f"{command}{said.partition(command)[2].partition(',')[0]}".split()[1:])
+    commit(clone, ".gitignore", ".env\n")
+    git(clone, "push", "-q", "origin", "work")
+    assert (clone / ".env").is_file() and "src/b.py" in git(clone, "ls-tree", "-r", "--name-only", "origin/work")
 
 
 @pytest.mark.network

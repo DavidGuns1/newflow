@@ -28,7 +28,8 @@ ADDED, RENEWED = pieces.ADDED, pieces.RENEWED
 UNFINISHED, MISSING, INSTALLED = "NOT FINISHED", "missing", f"NEWFLOW {__version__} is installed in this project"
 BEGINNING = "this can take several minutes; if it is cut off, run `newflow install` again, nothing gets lost"
 START, END = survey.MARKS
-OWN_RULES = ("*.newflow-tmp", "graphify-out/", "brain/.obsidian/", "brain/.trash/")  # for .gitignore, the survey adds others
+# For .gitignore, the survey adds others. The last three come from macOS and Windows, and nobody shall be asked whose they are
+OWN_RULES = ("*.newflow-tmp", "graphify-out/", "brain/.obsidian/", "brain/.trash/", ".DS_Store", "Thumbs.db", "desktop.ini")
 NOTES = {"brain/Home.md": views.HOME, "brain/views/Lessons.base": views.LESSONS}
 GITHUB = re.compile(r"(?:https://|ssh://)?(?:[^@/\s]+@)?github\.com[:/]([\w.-]+)/([\w.-]+?)(?:\.git)?/?")
 

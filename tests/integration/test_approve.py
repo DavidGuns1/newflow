@@ -269,7 +269,7 @@ def test_one_change_passes_without_tests(main, person, newflow, monkeypatch):
     with closing(Flow(main)) as flow:
         flow.add("edit", session="chat", ide="codex", path="src/новый файл.py")
     assert "src/новый файл.py" in end_of_the_answer(main)
-    code, said = newflow(main, "--once", f"магазин\nстоит, {KEY}")
+    code, said = newflow(main, "--once", f"магазин\nстоит, {KEY}, пароль от базы: lena1987")
     assert code == 0, said
     assert "src/новый файл.py" in person.asked[0] and "магазин стоит" in person.asked[0]
     message = git(main, "log", "-1", "--format=%B")
@@ -278,13 +278,27 @@ def test_one_change_passes_without_tests(main, person, newflow, monkeypatch):
     assert git(main, "status", "--short") == "" and at(main) == at(main, "HEAD")
     report = finish.checked(main, gitx.code_key(main, "HEAD"))
     assert report.ok and report.owner_skip.startswith("магазин стоит") and not report.steps
-    assert "sk_live" not in message + report.owner_skip + (main / "brain/log.md").read_text(encoding="utf-8") + person.asked[0]
+    written = message + report.owner_skip + (main / "brain/log.md").read_text(encoding="utf-8") + person.asked[0]
+    assert "sk_live" not in written and "lena1987" not in written
     assert end_of_the_answer(main) == "", "the turn is settled"
     with closing(Flow(main)) as flow:
         assert flow.last("settled").data["ref"] == at(main)
     put(main, "src/новый файл.py", "x = 2\n")
     git(main, "add", ".")
     assert "no passed check" in git(main, "commit", "-q", "-m", "x", ok=False), "only once"
+
+
+def test_passwords_do_not_pass_with_the_word_of_the_owner(main, person, newflow):
+    """Among thirty names nobody notices one, and no test is about that."""
+    put(main, "src/b.py", "x = 1\n")
+    put(main, "api/.env", "DB_PASSWORD=lena1987\n")
+    before = state(main)
+    code, said = newflow(main, "--once", "срочно")
+    assert (code, person.asked, state(main)) == (1, [], before)
+    assert "пароли" in said and "api/.env" in said and ".gitignore" in said
+    put(main, ".gitignore", "api/.env\n")
+    assert newflow(main, "--once", "срочно")[0] == 0
+    assert "api/.env" not in files_of(main)
 
 
 def test_code_that_was_committed_by_hand_is_named_too(work, person, newflow):

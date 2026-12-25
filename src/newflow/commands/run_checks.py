@@ -6,8 +6,8 @@ import threading
 from contextlib import suppress
 from pathlib import Path
 
-from newflow import paths, textio
-from newflow.checks import engine
+from newflow import config, paths, textio
+from newflow.checks import engine, static
 from newflow.errors import NewflowError
 from newflow.turn import finish, runs
 from newflow.turn.runs import Run, Status
@@ -42,16 +42,21 @@ def run(args: argparse.Namespace) -> int:
         return int(phase != "passed")
 
     try:
-        report = run.report()
+        report, notes = run.report(), list[str]()
         if report is None and status.step != "commit":
             report = engine.run_checks(run.request(), lambda step: _say(run, root, status, step=step))
             textio.write_text(run.folder / "report.json", report.to_json())
+        elif report is None:
+            keys, notes = static.keys(root, config.load(root) or config.Config(), run.request().base)
+            if keys:
+                return end("failed", "\n".join(["Nothing was committed:", *keys, "Mend that, then run `newflow done` again."]))
         with runs.alone(root, PATIENCE):
             if report and not report.ok:
                 _say(run, root, status)
                 return end("failed", finish.failed(run, report))
             _say(run, root, status, step="commit")
-            return end(*finish.finish(run, report))
+            phase, text = finish.finish(run, report)
+            return end(phase, "\n".join([text, *notes]))
     except _Replaced:
         return 1
     except NewflowError as error:

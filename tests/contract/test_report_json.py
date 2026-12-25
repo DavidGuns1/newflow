@@ -11,6 +11,7 @@ REQUEST = {
     "id": "20261224-1012-ab", "root": "C:/Мой проект", "base": "", "tree": "4b825dc642cb6eb9a060e54bf8d69288fbee4904", "change": "feature",
     "proof": {"src/app.py": "tests/test_app.py::test_add"}, "until": 1766500000.123456, "recall": True, "draft": "# Урок\n",
     "no_lesson": "", "message": "", "session": "s-1", "ide": "claude", "rules": "", "seed": 0,
+    "strangers": [],
 }
 STEP = {
     "name": "unit", "ok": False, "facts": {"passed": 3, "lines": {"src/app.py": [80, None]}}, "failures": ["src/app.py:2 не выполнена"],
@@ -36,7 +37,7 @@ def test_steps_of_a_report_come_back_as_steps():
 
 
 def test_what_may_be_left_out():
-    defaults = {"rules": "", "seed": 0, "owner_skip": "", "needed": True}
+    defaults = {"rules": "", "seed": 0, "strangers": [], "owner_skip": "", "needed": True}
     for kind, content in ((Request, REQUEST), (Report, REPORT), (Step, STEP)):
         assert kind(**{name: value for name, value in content.items() if name not in defaults}) == kind(**content)
 

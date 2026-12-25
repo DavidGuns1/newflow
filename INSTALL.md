@@ -9,7 +9,7 @@ git 2.34 or newer must be there. Missing? `winget install Git.Git` on Windows, `
 ```powershell
 uv --version   # fails? powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 $env:Path = "$HOME\.local\bin;$env:Path"
-uv tool install --python 3.13 "git+https://github.com/DavidGuns1/newflow@v0.1.2"
+uv tool install --python 3.13 "git+https://github.com/DavidGuns1/newflow@v0.1.3"
 uv tool update-shell   # PATH of new terminals and of the IDE
 ```
 
@@ -18,13 +18,13 @@ macOS, Linux, Git Bash:
 ```sh
 uv --version   # fails? curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
-uv tool install --python 3.13 "git+https://github.com/DavidGuns1/newflow@v0.1.2"
+uv tool install --python 3.13 "git+https://github.com/DavidGuns1/newflow@v0.1.3"
 env -u PSModulePath PATH=/usr/bin:/bin "$(command -v uv)" tool update-shell   # the same; "already up-to-date" is fine
 ```
 
 ## 2. The project
 
-Run `newflow install` in the folder of the project and give it 10 minutes: it downloads programs and runs the tests of the project once. It has finished when it says `NEWFLOW 0.1.2 is installed in this project`. Cut off, exit code 1, `NOT FINISHED` or `missing:` in its report? Run it again; what is named twice has to be repaired first. It commits the project as it was, then its own files. It never changes global settings of an IDE; `newflow install --dry-run` only shows what would change.
+Run `newflow install` in the folder of the project and give it 10 minutes: it downloads programs and runs the tests of the project once. It has finished when it says `NEWFLOW 0.1.3 is installed in this project`. Cut off, exit code 1, `NOT FINISHED` or `missing:` in its report? Run it again; what is named twice has to be repaired first. It commits the project as it was, then its own files. It never changes global settings of an IDE; `newflow install --dry-run` only shows what would change.
 
 ## 3. What is left
 
@@ -36,4 +36,4 @@ Below that line `newflow install` prints what is left: the first tests, a check,
 
 ## Another IDE than Claude Code, Codex, Cursor, OpenCode
 
-It needs one file on this computer, `~/.newflow/adapters/<ide>.toml`. The documentation of the IDE has the four answers for it: where do its rules live, where its hooks, where its subagents, can a hook send the model back to work? The format is described in [docs/adapters.md](https://raw.githubusercontent.com/DavidGuns1/newflow/v0.1.2/docs/adapters.md). Then repeat step 2, and `newflow doctor` shows whether it has worked.
+It needs one file on this computer, `~/.newflow/adapters/<ide>.toml`. The documentation of the IDE has the four answers for it: where do its rules live, where its hooks, where its subagents, can a hook send the model back to work? The format is described in [docs/adapters.md](https://raw.githubusercontent.com/DavidGuns1/newflow/v0.1.3/docs/adapters.md). Then repeat step 2, and `newflow doctor` shows whether it has worked.

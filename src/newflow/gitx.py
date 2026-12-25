@@ -253,6 +253,20 @@ def _listed(root: Path, tree: str) -> dict[str, tuple[str, str]]:
     return {path: (about.split()[0], about.split()[2]) for about, path in entries}
 
 
+def unstaged(root: Path) -> set[str]:
+    """Files with changes that nobody has staged, new files among them."""
+    entries = git(root, "status", "--porcelain", "-z", "--untracked-files=all", "--no-renames", "--ignore-submodules=all").split("\0")
+    return {entry[3:] for entry in entries if entry[1:2].strip()}
+
+
+def lone_repositories(root: Path, old: str, new: str) -> list[str]:
+    """Repositories in this one that are new there and that .gitmodules does not name: every clone would get an empty folder."""
+    known = {path for path, (mode, _) in _entries(root, old).items() if mode == "160000"}
+    found = [path for path, (mode, _) in _entries(root, new).items() if mode == "160000" and path not in known]
+    listed = try_git(root, "config", "--blob", f"{new}:.gitmodules", "-z", "--get-regexp", r"^submodule\..*\.path$") if found else None
+    return sorted({*found} - {entry.partition("\n")[2] for entry in (listed or "").split("\0")})
+
+
 def lost_links(root: Path, tree: str) -> list[str]:
     """Links that became files, but that `commit` would write as links with the whole text as their target: nobody could clone that.
 

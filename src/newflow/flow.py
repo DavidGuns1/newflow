@@ -74,6 +74,11 @@ class Flow:
         row = self.last("settled")
         return covered(row) if row else 0.0
 
+    def done_at(self) -> float:
+        """The same for the newest `newflow done` alone: a pause in between ends no work."""
+        ends = [covered(row) for row in self.rows("settled") if row.data["by"] == "done"]
+        return ends[-1] if ends else 0.0
+
     def edits(self, session: str) -> dict[str, float]:
         """Path -> time of the last edit, only edits after `settled_at`."""
         rows = self.rows("edit", session=session, after=self.settled_at())

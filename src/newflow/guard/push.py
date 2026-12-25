@@ -1,8 +1,9 @@
 """What `git push` must not send: keys on any branch, and unchecked code to the main branch of a server."""
 
 import re
+import shlex
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -34,9 +35,16 @@ def check(root: Path, main: str, remote: str, updates: Sequence[Sequence[str]]) 
         return None
     key = found[0]
     more = f", and {len(found) - 1} more" if len(found) > 1 else ""
+    commit, name = key["Commit"][:10], key["File"]
+    if key["RuleID"] == gitleaks.ENV_RULE:
+        return gitlock.refusal(
+            f"this push would give away the passwords in {name}, commit {commit}{more}",
+            f"name the file in .gitignore, git reset --soft {commit}^, git rm -q --cached {shlex.quote(name)}, commit again. Is the commit "
+            f"an old one? Have the passwords replaced where they are used, then write {key['Fingerprint']} into .gitleaksignore, one line "
+            f"for every such commit. If the owner says that nothing in the file is secret, {gitleaks.env_print(name)} is enough")
     return gitlock.refusal(
-        f"this push would give away a key: {key['RuleID']} in {key['File']}:{key['StartLine']}, commit {key['Commit'][:10]}{more}",
-        f"have it replaced where it was issued, git reset --soft {key['Commit'][:10]}^, take it out and commit again. "
+        f"this push would give away a key: {key['RuleID']} in {name}:{key['StartLine']}, commit {commit}{more}",
+        f"have it replaced where it was issued, git reset --soft {commit}^, take it out and commit again. "
         f"A false alarm: write {key['Fingerprint']} into .gitleaksignore")
 
 
@@ -54,23 +62,37 @@ def keys(root: Path, commits: Sequence[str]) -> list[dict[str, Any]]:
             if any((key["Commit"], key["File"], line) in own or (key["Commit"], line) in quoted for line in lines) and key not in found:
                 found.append(key)
     skipped: list[str] = []
-    found += gitleaks.behind_nul(root, gitleaks.contents(root, _new_files(root, commits), skipped), skipped)
+    new = list(_new_files(root, commits))  # the oldest commit comes last, and counts
+    found += gitleaks.behind_nul(root, gitleaks.contents(root, {blob: (commit, path) for blob, commit, path in new}, skipped), skipped)
+    found += _passwords(root, new)
     if skipped:
         print(f"newflow: not looked through for keys, too large: {' '.join(gitlock._some(skipped).split())}", file=sys.stderr)
     return found
 
 
-def _new_files(root: Path, commits: Sequence[str]) -> dict[str, tuple[str, str]]:
-    """The blobs that these commits bring, with commit and path. Of a merge only what differs from all its parents."""
+def _passwords(root: Path, new: Sequence[tuple[str, str, str]]) -> Iterator[dict[str, Any]]:
+    """Files that hold passwords by their name, in the form of gitleaks, with every commit that brings them, the oldest first."""
+    brought: dict[str, list[str]] = {}
+    for blob, commit, path in reversed(new):
+        if blob.strip("0"):
+            brought.setdefault(path, []).append(commit)
+    replaced = gitleaks.allowed(root) if brought else set()  # with the commit: what a later one brings are other passwords
+    for path in gitleaks.env_files(root, brought):
+        for commit in brought[path]:
+            if (line := f"{commit}:{gitleaks.env_print(path)}") not in replaced:
+                yield {"RuleID": gitleaks.ENV_RULE, "File": path, "StartLine": 1, "EndLine": 1, "Commit": commit, "Fingerprint": line}
+
+
+def _new_files(root: Path, commits: Sequence[str]) -> Iterator[tuple[str, str, str]]:
+    """Blob (zeros: taken away), commit and path of all that these commits bring. Of a merge only what differs from all its parents."""
     ids = gitx.git(root, "rev-list", *commits)
     fields = iter(gitx.git(root, "diff-tree", "--stdin", "-r", "-c", "--root", "--no-renames", "-z", input=f"{ids}\n").split("\0"))
-    places, commit = {}, ""
+    commit = ""
     for field in fields:
         if field.startswith(":"):  # ":mode mode id id status", for a merge with a colon, a mode and an id for every parent
-            places[field.split(" ")[-2]] = commit, next(fields)  # the oldest commit comes last
+            yield field.split(" ")[-2], commit, next(fields)
         else:
             commit = field
-    return places
 
 
 def _merged(root: Path, commits: Sequence[str]) -> set[tuple[str, str, int]]:

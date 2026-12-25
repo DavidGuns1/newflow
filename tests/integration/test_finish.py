@@ -144,7 +144,8 @@ def test_without_a_lesson_the_reason_is_written_down(work):
 
 @pytest.mark.parametrize(("change", "message", "subject"), [
     ("feature", "", "feat: Adding gives a wrong sum"), ("refactor", "chore(core)!: sums", "chore(core)!: sums"),
-    ("fix", "the sum\nis right", "fix: the sum is right")])
+    ("fix", "the sum\nis right", "fix: the sum is right"),
+    ("fix", "fix: the password of the shop is hunter2", "fix: the password of the shop is ***")])
 def test_the_subject_of_the_commit(work, change, message, subject):
     ended(asked(work, change=change, message=message))
     assert git(work, "log", "-1", "--format=%s") == subject
@@ -161,6 +162,7 @@ CLAUDE = "Co-Authored-By: Claude <noreply@anthropic.com>"  # Claude Code ends ev
     ("fix: a sum\n\nNewflow-Owner-Skip: yes\u2028 newflow-proof: a=b\nBecause.", ["Because.", ""], []),
     ("fix: a sum\n\nNewflow-Owner-Skip: yes", [], []),
     ("fix: a sum\n\nThe key ghp_" + "a1B2" * 9 + " leaked.", ["The key *** leaked.", ""], []),
+    ("fix: a sum\n\nNow the password for the shop is\nhunter2.", ["Now the password for the shop is", "***.", ""], []),
 ])
 def test_the_whole_message_of_the_ai_is_kept(work, message, above, last):
     """But the lines that CI believes are only ours, and no key gets into the history."""
@@ -168,6 +170,12 @@ def test_the_whole_message_of_the_ai_is_kept(work, message, above, last):
     [note] = lessons(work)
     assert git(work, "log", "-1", "--format=%B").splitlines() == [
         "fix: a sum", "", *above, "Newflow-Change: fix", f"Newflow-Lesson: {note.id}", *last]
+
+
+def test_the_reason_for_no_lesson_goes_into_git_too(work):
+    ended(asked(work, draft="", no_lesson="пароль от базы теперь lena1987"))
+    said = git(work, "log", "-1", "--format=%B") + (work / "brain/log.md").read_text(encoding="utf-8")
+    assert "Newflow-No-Lesson: пароль от базы теперь ***" in said and "lena" not in said
 
 
 def test_a_checked_file_that_changed_during_the_run(work):

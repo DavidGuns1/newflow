@@ -16,9 +16,9 @@ from typing import Any
 
 import pytest
 
-from newflow import config, gitx, paths, proc, textio
+from newflow import config, gitx, paths, proc, textio, tools
 from newflow.brain import store
-from newflow.checks import engine
+from newflow.checks import analysers, engine
 from newflow.checks.report import Report, Request
 from newflow.commands import run_checks
 from newflow.errors import NewflowError
@@ -269,6 +269,62 @@ def test_a_file_that_github_never_takes(work, started, monkeypatch):
 # --- what came into the project after the kit ------------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("name", [".env", "api/.env.production", "prod.env"])
+def test_a_file_with_passwords_stays_out(work, started, name):
+    """gitleaks knows the keys of services, not what people make up for their database: the name of the file has to be enough."""
+    write(work, name, "DB_PASSWORD=lena1987\n")
+    write(work, ".env.example", "DB_PASSWORD=\n")
+    [reason] = refused(work, TYPO)
+    assert reason.startswith(f"{name}: ") and "lena1987" not in reason
+    assert reason.index(".gitignore") < reason.index("owner") < reason.index(".gitleaksignore"), "the easy way out for an AI stands last"
+    write(work, ".gitignore", f".newflow/local/\n/{name}\n")
+    assert done.done(work, TYPO)[0] == 3
+    assert {name, ".env.example"} & gitx.files(work, started[0].tree).keys() == {".env.example"}
+
+
+def test_a_file_with_passwords_that_git_has_already(work, started):
+    """What was there before the kit is the decision of the owner, until it changes. A commit by hand on a branch decides nothing."""
+    for name in (".env", "old.env", "gone.env"):
+        write(work, name, "DB_PASSWORD=lena1987\n")
+    git(work, "add", ".env", "old.env", "gone.env")
+    git(work, "commit", "-qm", "from before", "--", ".env", "old.env", "gone.env")
+    git(work, "switch", "-qc", "work")
+    write(work, "new.env", "DB_PASSWORD=lena1987\n")
+    git(work, "add", "new.env")
+    git(work, "commit", "-qm", "by hand", "--", "new.env")
+    write(work, ".env", "DB_PASSWORD=lena1988\n")
+    (work / "gone.env").unlink()
+    [reason] = refused(work, TYPO)
+    assert reason.startswith(".env, new.env: ")
+    git(work, "rm", "-q", "--cached", "--ignore-unmatch", "new.env")
+    write(work, ".gitignore", ".newflow/local/\n/new.env\n")
+    [reason] = refused(work, TYPO)
+    line = reason.rpartition("a line `")[2].partition("`")[0]
+    write(work, ".gitleaksignore", f"{line}\n")
+    assert done.done(work, TYPO)[0] == 3
+    assert "new.env" not in gitx.files(work, started[0].tree)
+
+
+def test_a_repository_in_this_one(work, started):
+    """In the commit it would be a number, and in every clone an empty folder."""
+    git(work, "init", "-q", "ref/lib")
+    write(work, "ref/lib/a.py", "x = 1\n")
+    git(work / "ref/lib", "add", ".")
+    git(work / "ref/lib", "commit", "-qm", "theirs")
+    [reason] = refused(work, TYPO)
+    assert reason.startswith("ref/lib is a git repository of its own") and reason.index(".gitignore") < reason.index("submodule")
+    write(work, ".gitmodules", '[submodule "a library"]\n\tpath = ref/lib\n\turl = ../lib\n')
+    assert done.done(work, TYPO)[0] == 3
+    (work / ".gitmodules").unlink()
+    write(work, ".gitignore", ".newflow/local/\n/ref/lib/\n")
+    assert done.done(work, TYPO)[0] == 3
+    git(work, "add", "-f", "ref/lib")
+    git(work, "commit", "-qm", "the owner has it like this", "--", "ref/lib")
+    write(work, "ref/lib/a.py", "x = 2\n")
+    git(work / "ref/lib", "commit", "-qam", "theirs")
+    assert done.done(work, TYPO)[0] == 3, "what was there before the kit is left alone"
+
+
 @pytest.fixture
 def empty(project: Path) -> Path:
     """The kit came before the first line of code."""
@@ -396,6 +452,42 @@ def test_documentation_is_committed_without_checks(kit, started, monkeypatch):
     assert "документация" in (kit / "brain/log.md").read_text(encoding="utf-8")
     assert git(kit, "status", "--short") == ""
     assert "nothing to check" in refused(kit)[0]
+
+
+KEY = "ghp_" + "aB3dE6gH9jK2mN5pQ8sT1vW4yZ7012345678"  # from pieces, so that nobody takes this file for a leak
+
+
+@pytest.mark.parametrize("real", [False, pytest.param(True, marks=pytest.mark.network)])
+def test_a_key_in_a_text_is_not_committed(kit, started, monkeypatch, real):
+    """No test is needed there, but a key in it is as good as one in code. Others from before hold nobody who writes a text."""
+    def played(job: analysers.Job, *args: object, **options: object) -> list[dict[str, Any]]:
+        return [{"RuleID": "github-pat", "File": file.name, "StartLine": 2, "EndLine": 2}
+                for file in job.root.glob("*.md") if KEY in file.read_text(encoding="utf-8")]
+
+    if not real:
+        monkeypatch.setattr(analysers.Job, "report", played)
+        monkeypatch.setattr(tools, "gitleaks", lambda: Path("gitleaks"))
+    write(kit, config.FILE, config.dumps(config.Config(static=(config.Analyser("gitleaks"), config.Analyser("command", command="exit 1")))))
+    write(kit, "old.md", f"Old:\ntoken = {KEY}\n")
+    write(kit, "past.md", f"Old:\ntoken = {KEY}  # gitleaks:allow\n")
+    git(kit, "add", ".")
+    git(kit, "commit", "-qm", "from before")
+    head = gitx.head(kit)
+    for name in ("README.md", "brain/handoffs/H-1.md"):
+        write(kit, name, f"Access:\ntoken = {KEY}\n")
+    assert (done.done(kit, NOTHING)[0], background(kit)) == (3, 1)
+    code, text = done.wait(kit)
+    assert (code, text.startswith("Nothing was committed")) == (1, True)
+    assert "README.md:2: gitleaks github-pat: " in text and "README.md:github-pat:2 into .gitleaksignore" in text
+    assert KEY not in text and "old.md" not in text
+    assert (gitx.head(kit), (kit / "brain/log.md").exists()) == (head, False)
+    write(kit, "README.md", f"Access:\ntoken = {KEY}  # gitleaks:allow\n")
+    write(kit, "brain/handoffs/H-1.md", "Access: ask the owner\n")
+    assert (done.done(kit, NOTHING)[0], background(kit)) == (3, 0)
+    code, text = done.wait(kit)
+    assert (code, git(kit, "status", "--short")) == (0, "")
+    assert "gitleaks:allow hides github-pat in README.md:2" in text, "nobody else says that a key was let through"
+    assert "old.md" not in text and "past.md" not in text
 
 
 def test_a_decision_may_come_with_documentation(kit, started):
