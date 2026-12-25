@@ -112,7 +112,7 @@ def _add(root: Path, fresh: bool, settings: Config, found: survey.Survey) -> Ite
             yield from _remember_old_errors(root, settings)
             yield _commit(root, ADDED, [name for name in _ours(root, survey.changed(root)) if name not in found.withheld()])
         except NewflowError as error:
-            reasons["the last step"] = machine.short(f"{error.message} {error.hint}")
+            reasons["the last step"] = machine.reason(error)
     if reasons:
         why = "; ".join(f"{name}: {reason}" for name, reason in reasons.items())
         yield (f"{UNFINISHED}: the files are in place, but not committed, and nothing guards the main branch yet. "
@@ -140,7 +140,7 @@ def _keys_again(root: Path) -> Generator[str, None, dict[str, str]]:
     try:
         found = survey.look(root, survey.keys(root, found))
     except NewflowError as error:
-        missing["the look for keys"] = machine.short(error.message)
+        missing["the look for keys"] = machine.reason(error)
     kept, old = _earlier(root, found)
     again = replace(found, junk=[], apart={"key": kept}, held={"key": found.held.get("key", [])}, old=old)
     yield from [*again.told(), *_still_seen(root, again)]
@@ -203,7 +203,7 @@ def _renew(root: Path, dry_run: bool, private_brain: bool, missing: Mapping[str,
         try:
             yield _commit(root, RENEWED, clean)
         except NewflowError as error:  # the next call commits them
-            missing["the commit"] = machine.short(f"{error.message} {error.hint}")
+            missing["the commit"] = machine.reason(error)
     if mixed := [part.path for part in lost if part.path in states and part.path not in clean]:
         yield f"not committed, because they hold other changes as well: {survey.some(mixed)}"
     failed = yield from _computer(root, parts, missing)
@@ -345,8 +345,12 @@ def _computer(root: Path, parts: Sequence[Piece], missing: Mapping[str, str]) ->
         try:
             yield from step()
         except (NewflowError, OSError) as error:
-            failed[name] = machine.short(str(error))
-    yield from (f"{MISSING}: {name}: {why}. Repeat `newflow install`" for name, why in failed.items())
+            failed[name] = machine.reason(error)
+    for name, reason in failed.items():
+        why, owner, told = reason.partition(" -> OWNER: ")
+        yield f"{MISSING}: {name}: {why}. Repeat `newflow install`"
+        if owner:  # an AI would take it for an order
+            yield f"OWNER: {told}"
     return failed
 
 

@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import replace
@@ -29,6 +30,7 @@ SETTINGS = Config(main="main", static=(Analyser("ruff"), Analyser("semgrep")),
                   **{level: (Suite("pytest", paths=(f"tests/{level}",)),) for level in LEVELS})
 WORKFLOW = ".github/workflows/checks.yml"
 PYTEST = ("pytest-9.2.0", "coverage-7.10.3")
+LOOK = tools.graphify  # every test gets an answer instead
 
 
 def write(path: Path, text: str = "") -> Path:
@@ -153,6 +155,12 @@ def graphify(version: str | None, lookup: bool = False) -> Break:
     return lambda root, patch: patch.setattr(tools, "graphify", lambda: found)
 
 
+def not_graphify(root: Path, patch: pytest.MonkeyPatch) -> None:
+    """Something else has its name, or it has broken: here the real look finds that out."""
+    patch.setattr(tools, "graphify", LOOK)
+    patch.setenv("NEWFLOW_GRAPHIFY", sys.executable)
+
+
 def git_version(answer: str) -> Break:
     real = gitx.git
     return lambda root, patch: patch.setattr(
@@ -236,7 +244,7 @@ def test_one_thing_is_wrong_and_only_that_is_said(healthy, monkeypatch, name, st
 
 
 @pytest.mark.parametrize(("break_it", "fix"), [
-    (graphify(None), "newflow install"), (graphify("0.9.92"), "OWNER: "),
+    (graphify(None), "newflow install"), (graphify("0.9.92"), "OWNER: "), (not_graphify, "OWNER: "),
     (forget("graphify-out/graph.json"), "it comes a minute after a commit of code; if not, newflow install")])
 def test_the_ai_is_not_sent_to_graphify_itself(healthy, monkeypatch, break_it, fix):
     """Started by hand it writes into the home folder, and a newer version for all projects is a decision of the owner."""

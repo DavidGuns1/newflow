@@ -710,6 +710,25 @@ def test_a_later_call_goes_on_when_nobody_can_look_for_keys(project):
     assert "something is missing" in lines[-1]
 
 
+@pytest.mark.parametrize(("place", "older"), [
+    ("tools.python_tool", False), ("library.ensure", False), ("static.findings", False), ("machine.code_map", False),
+    ("gitlock.install", False), ("survey.keys", True), ("gitx.commit", True)])
+def test_what_is_missing_comes_with_the_way_out(project, monkeypatch, place, older):
+    """The kit knew the command that mends a program and kept it to itself: a real model looked for it in the source of the kit."""
+    def fail(*_, **__):
+        raise NewflowError("it is broken", "this mends it")
+
+    if older:  # the kit is there already, and has something to renew
+        installer.install(project)
+        put(project, ".newflow/version", "0.0.1\n")
+        git(project, *PAST_THE_LOCK, "commit", "-qam", "an older kit")
+    module, _, name = place.partition(".")
+    monkeypatch.setattr(globals()[module], name, fail)
+    lines = [line for line in installer.install(project) if "it is broken" in line]
+    assert lines
+    assert all(line.startswith((installer.MISSING, installer.UNFINISHED)) and "it is broken -> this mends it" in line for line in lines)
+
+
 def test_a_commit_that_fails_does_not_hide_the_report(project, monkeypatch):
     put(project, "ключ.py", "KEY-1\n")
     works = gitx.commit
@@ -1511,12 +1530,14 @@ def test_uninstall_names_the_graphify_of_the_owner_and_leaves_it(project, comput
     assert "Папка graphify-out" in lines
 
 
-def test_an_older_graphify_of_the_owner_is_left_alone(project, computer):
-    (computer / "graphify" / "version").write_text("0.9.92", encoding="utf-8")
+@pytest.mark.parametrize(("version", "said"), [("0.9.92", "0.9.92"), ("of somebody else", "does not work")])
+def test_only_the_owner_puts_another_graphify_in_the_place_of_theirs(project, computer, version, said):
+    """It is there for all their projects, and what does not answer as Graphify may be another program with this name."""
+    (computer / "graphify" / "version").write_text(version, encoding="utf-8")
     pin = tools.pins()["python"]
     command = f"uv tool install --force --exclude-newer {pin['before']} graphifyy=={pin['graphifyy']}"
     lines = installer.install(project)
-    assert [line for line in lines if "0.9.92" in line]
+    assert [line for line in lines if said in line]
     assert [line.partition(":")[0] for line in lines if command in line] == ["OWNER"]  # an AI would take it for an order
 
 

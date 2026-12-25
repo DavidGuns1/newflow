@@ -43,7 +43,7 @@ def bring(settings: Config) -> dict[str, str]:
         try:
             step()
         except NewflowError as error:
-            missing[name] = short(error.message)
+            missing[name] = reason(error)
     return missing
 
 
@@ -217,6 +217,12 @@ def environment(values: Mapping[str, str]) -> Iterator[None]:
             os.environ.pop(name, None)
             if value is not None:
                 os.environ[name] = value
+
+
+def reason(error: NewflowError | OSError) -> str:
+    """Why something is missing, and what mends it."""
+    hint = getattr(error, "hint", "")
+    return short(f"{error} -> {hint}" if hint else str(error))
 
 
 def short(text: str) -> str:

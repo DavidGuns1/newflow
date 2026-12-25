@@ -12,12 +12,14 @@ Installation, step by step: [INSTALL.md](INSTALL.md)
 
 Дальше он всё делает сам, а в конце говорит, что сделать руками: перезапустить IDE, разрешить ей доверять папке, в Codex подтвердить хуки через `/hooks`. Короткое «Возьми отсюда» со ссылкой просит о том же; если ИИ переспросит, ответьте «ставь».
 
-То же самое двумя командами в папке проекта, если на компьютере уже есть git и [uv](https://docs.astral.sh/uv/getting-started/installation/):
+Сама установка — это две команды в папке проекта, если на компьютере уже есть git и [uv](https://docs.astral.sh/uv/getting-started/installation/):
 
 ```sh
-uv tool install --python 3.13 "git+https://github.com/DavidGuns1/newflow@v0.1.1"
+uv tool install --python 3.13 "git+https://github.com/DavidGuns1/newflow@v0.1.2"
 newflow install
 ```
+
+Первые тесты каждого вида ИИ пишет уже после них.
 
 ## Что это даёт
 

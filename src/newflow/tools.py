@@ -200,7 +200,8 @@ def graphify() -> Graphify | None:
     if answer.code or not version:
         from newflow import mask
 
-        raise NewflowError(f"{program} does not work: {mask.end(answer.out, 500)}", f"reinstall it: {renew_graphify()}")
+        raise NewflowError(f"{program} does not work: {mask.end(answer.out, 500)}",
+                           f"OWNER: Graphify не отвечает, а он общий для всех проектов. Поставить заново: {renew_graphify()}")
     return Graphify(Path(program), version[1], numbers(version[1]) >= (0, 9, 127))
 
 
