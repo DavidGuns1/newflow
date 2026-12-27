@@ -39,10 +39,12 @@ def step(root: Path, tree: str, changes: Sequence[Change], suites: Sequence[Suit
         notes.append(f"no break was tried, the settings say mutants = {limits.mutants}")
     else:
         made: list[Copy] = []
+        started = monotonic()
         with _copies(root, tree, 1, made) as [first]:
+            cost = monotonic() - started
             failures = trials.learn(first, suites)
             if not failures:
-                with _copies(root, tree, trials.helpers(), made) as others:
+                with _copies(root, tree, trials.helpers(cost), made) as others:
                     failures = trials.run([first, *others])
         notes += dict.fromkeys(note for one in made for note in one.notes)
 

@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from newflow import gitx, paths, textio
+from newflow import config, gitx, paths, textio
 from newflow.errors import NewflowError
 
 if TYPE_CHECKING:
@@ -42,6 +42,17 @@ def install(root: Path) -> list[str]:
     except OSError as error:
         raise NewflowError(f"cannot write the git hooks into {folder}: {error.strerror or error}") from error
     return [*lines, *filter(None, shared.values())]
+
+
+def is_wanted(root: Path) -> bool:
+    """Whether the settings that count want the git hooks and the checks on GitHub. An edit of the working folder switches neither off."""
+    text = gitx.ruled(root, gitx.SETTINGS)
+    return text is None or config.parse(text).git_lock
+
+
+def wanted(root: Path) -> list[str]:
+    """`install`, unless the settings say that nothing guards the main branch here."""
+    return install(root) if is_wanted(root) else [f"OWNER: {line}" for line in remove(root)]
 
 
 def remove(root: Path) -> list[str]:

@@ -33,7 +33,7 @@ def test_settings_of_claude_code():
         "PostToolUseFailure": [{"matcher": "Bash|PowerShell", "hooks": [HOOK]}],
         "Stop": [{"hooks": [HOOK]}],
     }
-    assert list(settings) == ["hooks", "permissions"]
+    assert list(settings) == ["hooks", "permissions", "autoMemoryEnabled"]
     assert list(settings["permissions"]) == ["allow"]
 
 

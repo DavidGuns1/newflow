@@ -30,6 +30,8 @@ WORDS = {
     "limits.mutation_killed: ": "Тесты обязаны поймать меньше намеренных поломок, %: ",
     "limits.mutants: ": "Намеренных поломок за одну проверку будет меньше: ",
     "limits.minutes: ": "Времени на всю проверку будет меньше, минут: ",
+    "git_lock: ": "Главную ветку больше ничто не охраняет, GitHub тоже ничего не проверяет: ",
+    "asked: ": "Чаты в этой IDE будут работать без NEWFLOW, пока вы не напишете «Новый FLOW»: ",
     **{f"[[{level}]] removed or changed: ": f"Убрано или изменено, {title}: " for level, title in LEVELS.items()},
     "[ci] setup removed or changed: ": "Убрана или изменена команда, которая готовит проверку на GitHub: ",
     f"{gitx.BASELINE} forgives more: everything up to commit ": "Весь код до этого коммита будет считаться старым, его не проверяют: ",

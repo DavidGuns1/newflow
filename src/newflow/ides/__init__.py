@@ -3,6 +3,7 @@
 The adapter for an IDE is the object ADAPTER in the module of the same name.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from importlib import import_module
 from pathlib import Path
@@ -17,10 +18,10 @@ NAMES = ("claude", "codex", "cursor", "opencode")
 @dataclass(frozen=True)
 class Event:
     ide: str
-    kind: str  # start | after | failed | stop | ignore
+    kind: str  # start | prompt | before | after | failed | stop | ignore
     session: str
     cwd: str  # "": the folder in which the IDE has started this process
-    tool: str = ""  # edit | shell | search | other
+    tool: str = ""  # edit | shell | search | code | other
     paths: tuple[str, ...] = ()  # edited files; an edit without them is looked up through git
     command: str = ""
     query: str = ""
@@ -28,6 +29,9 @@ class Event:
     first_stop: bool = True  # False when this stop follows our own return
     seconds: float | None = None  # how long the command ran, when the IDE says so
     source: str = ""  # of a start: startup, resume, clear, compact
+    prompt: str = ""  # what the owner has written
+    agent: str = ""  # id of the subagent that wants to use the tool, or whose script is over
+    limit: float | None = None  # seconds that it wants to wait for it. 0: not at all, it goes on in the background
 
 
 @dataclass
@@ -69,6 +73,22 @@ def get(name: str) -> Adapter:
     if Path(name).name != name or not file.is_file():
         raise NewflowError(f"unknown IDE {name!r}", f"Known: {', '.join(NAMES)}.")
     return cast(Adapter, import_module("newflow.ides.custom").load(file))
+
+
+def pieces(adapter: Adapter, asked: Sequence[str] = ()) -> list[Piece]:
+    """`asked`: the setting of this name."""
+    from newflow.ides import claude  # late: every hook call loads this module
+
+    return claude.ADAPTER.on_request() if adapter.name in asked and adapter.name == "claude" else adapter.pieces()
+
+
+def forms(adapter: Adapter) -> list[list[Piece]]:
+    """What an installation may have written, the largest first."""
+    from newflow.ides import claude
+
+    if adapter.name != "claude":
+        return [adapter.pieces()]
+    return [claude.ADAPTER.every(), claude.ADAPTER.pieces(), claude.ADAPTER.on_request()]
 
 
 def text(data: object, *names: str) -> str:

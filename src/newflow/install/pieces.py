@@ -271,7 +271,7 @@ def _merge(old: Any, ours: Any, where: str) -> Any:
 
 
 def _rest(old: Any, ours: Any, before: Any) -> Any:
-    """`old` without what is ours. A single value of ours, like the version of the format, stays as long as something foreign needs it."""
+    """`old` without what is ours. The version of the format stays as long as something foreign needs it."""
     if isinstance(old, list) and isinstance(ours, list):
         had_before = before if isinstance(before, list) else []
         return [entry for entry in old if entry in had_before or not (entry in ours or _outdated(entry, ours))]
@@ -280,6 +280,8 @@ def _rest(old: Any, ours: Any, before: Any) -> Any:
     had = before if isinstance(before, dict) else {}
     rest = {}
     for key, value in old.items():
+        if key != "version" and key not in had and not isinstance(value, dict | list) and key in ours and value == ours[key]:
+            continue
         left = _rest(value, ours.get(key), had.get(key))
         if left or left == value or key in had:
             rest[key] = left

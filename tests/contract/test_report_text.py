@@ -28,11 +28,13 @@ MUTATION = step("mutation", killed=9, checked=10, possible=31, survivors=[SURVIV
 
 def test_a_report_that_passed():
     assert render(report(STATIC, UNIT, INTEGRATION, CONTRACT, PROOF, E2E, MUTATION,
-                         test_changes=["disabled: tests/t.py::test_old"], unknown=["x.zig"],
+                         test_changes=["disabled: tests/t.py::test_old"], unknown=["x.zig"], gone=["src/c.py: 30 lines, 2 came for them"],
                          interface={"added": ["http GET /new"], "changed": [], "removed": ["http GET /old"]})) == """\
 PASSED: fix, 62 s
 Tests that were changed, removed or switched off. Tell the owner why:
   disabled: tests/t.py::test_old
+Code that is gone. Tell the owner what it did and why it went:
+  src/c.py: 30 lines, 2 came for them
 static       passed   2 s  ruff, mypy; 3 findings from before
 unit         passed   2 s  14 passed, 2 skipped, 1 failed before too; 12 of 14 changed lines executed
 integration  passed   2 s  3 passed; 2 of 2 changed files reached

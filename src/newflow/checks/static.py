@@ -25,7 +25,8 @@ if TYPE_CHECKING:
     from newflow.checks.baseline import Baseline
 
 SHORT = 160  # characters of a line that are kept as they are
-NEVER = ("gitleaks", "command")  # not forgiven: a key stays dangerous; one exit code does not say which of the errors behind it are old
+# Not in the baseline: a key stays dangerous and is named every time, and
+NEVER = ("gitleaks", "command")  # one exit code does not say which of the errors behind it are old
 
 
 def findings(root: Path, analysers: Sequence[Analyser]) -> list[Finding]:
@@ -61,6 +62,11 @@ def run(root: Path, config: Config, base: "Baseline", before: str = "", *, same_
         base, said = _with_old_code(root, before, diffs, config.static, base, found, same_packages)
         new = base.forgives(found)
         notes += said
+    beside = [finding for finding in new if finding.tool == "gitleaks" and finding.path not in diffs]
+    if beside:
+        notes.append(f"{len(beside)} places in files that this change does not touch look like a key or a password: "
+                     f"{some([f'{one.path}:{one.line}' for one in beside])}. They hold nobody here. Name them to the owner once")
+        new = [finding for finding in new if finding not in beside]
     failures += map(_told, new)
     if not config.static:
         notes.append(f"no analyser is named in {FILE}")
@@ -94,7 +100,8 @@ def _with_old_code(root: Path, before: str, diffs: Mapping[str, gitx.FileDiff], 
     if not same_packages:
         return base, [f"{what}. They count as new, because the change brings other packages with it, and those may have caused them."]
     with copies.copy(root, before) as old:
-        was, failures, _ = _analyse(root, before, [analyser for analyser in analysers if analyser.tool in tools], old)
+        was, failures, _ = _analyse(root, before, [analyser for analyser in analysers if analyser.tool in tools], old,
+                                    changed=[diff.old_path or path for path, diff in diffs.items() if diff.status != "A"])
     if failures:
         return base, [*old.notes, f"{what}. They count as new, because nobody could look whether they were there before: {failures[0]}"]
     both = replace(base, known=under(Counter(finding.identity for finding in was)) | Counter(base.known))
@@ -104,7 +111,7 @@ def _with_old_code(root: Path, before: str, diffs: Mapping[str, gitx.FileDiff], 
 
 
 def _analyse(root: Path, tree: str, analysers: Sequence[Analyser], copy: copies.Copy | None = None, *,
-             changed: Sequence[str] = ()) -> tuple[list[Finding], list[str], list[str]]:
+             changed: Sequence[str] | None = None) -> tuple[list[Finding], list[str], list[str]]:
     """Findings, reasons why an analyser did not do its work, notes. `copy`: where the files of `tree` lie, when not in the project."""
     if not analysers:
         return [], [], []

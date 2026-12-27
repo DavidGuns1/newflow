@@ -1,6 +1,6 @@
 """The files of the two subagents that every IDE gets instead of the many roles of the library.
 
-Formats as documented on 2026-12-24. No file names a model, so both work with the model of the chat.
+Formats as documented on 2026-12-24. Only the files of Claude Code name a model: elsewhere both work with the model of the chat.
 """
 
 from pathlib import Path
@@ -22,6 +22,30 @@ READ_ONLY = {
     "cursor": "readonly: true\n",
     "opencode": "permission:\n  edit: deny\n  task: deny\n",
 }
+# Claude Code only. The names mean the newest model of their kind. The one who writes gets a clear task and is looked at afterwards, the one
+# who looks at it is the last to do so. The hook keeps them from waiting too long, see `_too_long` in hooks/handlers.py
+CLAUDE = {"specialist": "model: sonnet\neffort: medium\n", "reviewer": "model: opus\neffort: high\n"}
+WAITS = """\
+hooks:
+  PreToolUse:
+    - matcher: "Bash|PowerShell|REPL"
+      hooks:
+        - type: command
+          command: "newflow hook claude"
+          timeout: 30
+  PostToolUse:
+    - matcher: "REPL"
+      hooks:
+        - type: command
+          command: "newflow hook claude"
+          timeout: 30
+  PostToolUseFailure:
+    - matcher: "REPL"
+      hooks:
+        - type: command
+          command: "newflow hook claude"
+          timeout: 30
+"""
 MARK = "NEWFLOW writes this file anew, own rules belong outside"
 
 
@@ -39,4 +63,6 @@ def _piece(ide: str, role: str) -> Piece:
     head = first + "mode: subagent\n" if ide == "opencode" else f"name: {name}\n" + first  # there the name comes from the file
     if role == "reviewer":
         head += READ_ONLY[ide]
+    if ide == "claude":
+        head += CLAUDE[role] + WAITS
     return Piece(f".{ide}/agents/{name}.md", "own", f"---\n{head}---\n\n{text}\n<!-- {MARK} -->\n")

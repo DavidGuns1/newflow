@@ -22,6 +22,7 @@ REPORT = {
     "steps": [{**STEP, "name": "static", "ok": True}, STEP], "seconds": 12.25,
     "interface": {"added": ["def add(a, b)"], "changed": [], "removed": []}, "tests": ["tests/test_app.py::test_add"],
     "test_changes": ["removed: test_old"], "unknown": ["x.zig"], "kit": "0.1.0", "owner_skip": "",
+    "gone": ["src/old.py: the whole file, 12 lines"],
 }
 
 
@@ -40,6 +41,10 @@ def test_what_may_be_left_out():
     defaults = {"rules": "", "seed": 0, "strangers": [], "owner_skip": "", "needed": True}
     for kind, content in ((Request, REQUEST), (Report, REPORT), (Step, STEP)):
         assert kind(**{name: value for name, value in content.items() if name not in defaults}) == kind(**content)
+
+
+def test_a_report_of_an_older_version_says_nothing_about_code_that_is_gone():
+    assert Report(**{name: value for name, value in REPORT.items() if name != "gone"}).gone == []
 
 
 def test_a_file_name_that_is_not_utf8_can_be_stored():

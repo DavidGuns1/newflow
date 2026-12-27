@@ -26,6 +26,10 @@ CODE = (
 REMINDER = ("Nobody has asked the past lessons since the last `newflow done`, which does not accept changed code without that: "
             'newflow recall "<owner\'s words + symptom and likely cause in English>"')
 MAP_TOKENS = 500
+AXES = ".newflow/axes.md"  # questions of the project beside those of the kit
+# The provider keeps what a subagent has read for five minutes after its last word, and one that comes back later pays for all of it anew.
+# The chat of the owner has an hour
+LONGEST, UNSAID = 240.0, 60.0  # seconds; for a command that says nothing about its time
 
 
 def handle(event: Event, root: Path, flow: Flow, called: Callable[[], float] = time.time) -> Reply:
@@ -35,6 +39,11 @@ def handle(event: Event, root: Path, flow: Flow, called: Callable[[], float] = t
     if event.kind == "stop":
         from newflow.turn import lock
         return lock.on_stop(event, flow)
+    if event.kind == "before":
+        return Reply(block=_too_long(event, flow))
+    if event.tool == "code":
+        flow.add("code", session=event.session, ide=event.ide, agent=event.agent, over=True)
+        return Reply()
 
     try:
         named = _failure(event, root, flow)
@@ -42,6 +51,7 @@ def handle(event: Event, root: Path, flow: Flow, called: Callable[[], float] = t
         edited = _edits(event, root, flow, called)
     hints = (
         lambda: _reminder(event, flow, edited),
+        lambda: _axes(event, root, flow, edited),
         lambda: _lesson(event, root, flow, edited, named, called),
         lambda: _code_map(event, root, flow, called),
     )
@@ -65,7 +75,7 @@ def _start(event: Event, root: Path, flow: Flow) -> str:
 
     def repair() -> str:
         from newflow.guard import gitlock
-        if gitlock.status(root):  # a fresh clone has no git hooks
+        if gitlock.status(root) and gitlock.is_wanted(root):  # a fresh clone has no git hooks
             gitlock.install(root)
         return ""
 
@@ -80,6 +90,30 @@ def _start(event: Event, root: Path, flow: Flow) -> str:
 
     flow.add("start", session=event.session, ide=event.ide, source=event.source)
     return "".join(_guarded(event, part) for part in (look, repair, tell, begin))
+
+
+def _too_long(event: Event, flow: Flow) -> str:
+    """Why a subagent must not wait for this. Only its own file sends these events, see `catalog/subagents.py`."""
+    longer = (f"A subagent waits at most {LONGEST / 60:.0f} minutes for one command, and this one may take {(event.limit or 0) / 60:.0f}"
+              ". Run a smaller part of it. Whatever really needs longer, a build or a large suite, belongs to the calling agent: name the "
+              "exact command in your answer and end there")
+    if event.tool == "code":  # a script whose calls come one by one: all of them together are one wait
+        if event.limit and event.limit > LONGEST:
+            return longer
+        flow.add("code", session=event.session, ide=event.ide, agent=event.agent)
+        return ""
+    if event.tool != "shell" or event.limit == 0:
+        return ""
+    script = next((row for row in reversed(flow.rows("code", session=event.session)) if row.data["agent"] == event.agent), None)
+    waited = 0.0 if script is None or "over" in script.data else max(0.0, time.time() - script.at)
+    if waited > 2 * LONGEST:  # its end was not reported: no script of ours goes on for that long, every command in it is refused
+        waited = 0.0
+    if waited + (event.limit or UNSAID) <= LONGEST:
+        return ""
+    if event.limit and event.limit > LONGEST:
+        return longer
+    return (f"This script has been running for {waited:.0f} s, and a subagent waits at most {LONGEST / 60:.0f} minutes at a time. Return "
+            "what you have now, and go on with the next call")
 
 
 # --- facts: edits ---
@@ -318,6 +352,18 @@ def _reminder(event: Event, flow: Flow, edited: dict[str, bool]) -> str:
     if not any(path.lower().endswith(CODE) for path in edited) or flow.rows("recall", after=flow.settled_at()):
         return ""
     return REMINDER if _first(event, flow, "reminded") else ""
+
+
+def _axes(event: Event, root: Path, flow: Flow, edited: dict[str, bool]) -> str:
+    """What to ask of a change, with the first one of a chat. The project may have questions of its own."""
+    if not any(path.lower().endswith(CODE) for path in edited) or not _first(event, flow, "axes"):
+        return ""
+    from newflow import textio
+
+    own = root / AXES
+    more = "" if paths.is_link(own.parent) or paths.is_link(own) else textio.read_text(own) or ""
+    ours = (Path(__file__).parents[1] / "data" / "axes.md").read_text(encoding="utf-8")
+    return "\n".join(filter(None, [ours.strip(), more.strip()]))
 
 
 def _lesson(event: Event, root: Path, flow: Flow, edited: dict[str, bool], named: list[str], called: Callable[[], float]) -> str:

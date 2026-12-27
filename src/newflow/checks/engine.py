@@ -24,6 +24,7 @@ from newflow.guard import policy
 from newflow.mask import mask
 
 LONG = 20  # lines of one failure
+MANY = 10  # lines that one file loses
 
 
 def run_checks(request: Request, note: Callable[[str], None]) -> Report:
@@ -39,7 +40,7 @@ def run_checks(request: Request, note: Callable[[str], None]) -> Report:
     return Report(ok=all(step.ok for step in steps), change=request.change, tree=request.tree, key=gitx.code_key(checks.root, request.tree),
                   base=request.base, steps=steps, seconds=time.monotonic() - checks.began, interface=interface,
                   tests=facts.get("proof", {}).get("tests", []), test_changes=checks.plan.test_changes, unknown=checks.plan.unknown,
-                  kit=__version__)
+                  kit=__version__, gone=checks.gone())
 
 
 @dataclass
@@ -75,6 +76,19 @@ class _Checks:
 
     def left(self) -> float:
         return runners.left(self.began, self.config.limits.minutes * 60.0)
+
+    def gone(self) -> list[str]:
+        """Files and longer pieces of code that the change takes out. A green result says nothing about them: no test asks for them."""
+        code = {change.path for change in self.changes if change.kind not in ("test", "docs", "comments")}
+        found = []
+        for diff in gitx.diff(self.root, self.request.base, self.request.tree):
+            if diff.path not in code or diff.old_path:
+                continue
+            if diff.status == "D":
+                found.append(f"{diff.path}: the whole file, {diff.removed} lines")
+            elif diff.removed >= MANY and diff.removed > 2 * len(diff.added):
+                found.append(f"{diff.path}: {diff.removed} lines, {len(diff.added)} came for them")
+        return sorted(found)
 
     def step(self, name: str) -> Step:
         began = time.monotonic()
@@ -139,7 +153,8 @@ class _Checks:
         found, cases = _Tests(Step(level, True, {}, [], [], 0.0)), list[runners.Case]()
         step = found.step
         for suite in self._suites(level):
-            run = runners.run(suite, self.root, coverage=coverage, timeout=max(1.0, self.left()))
+            run = runners.run(suite, self.root, coverage=coverage, timeout=max(1.0, self.left()),
+                              wanted={change.path for change in self.changes})
             cases += run.cases
             if run.broken and " cannot be loaded:\n" not in run.broken:  # such files are among the cases
                 found.is_broken = True

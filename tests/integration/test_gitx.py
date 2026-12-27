@@ -1085,6 +1085,50 @@ def test_attributes_do_not_hide_the_lines_of_code(project, changed, place, tmp_p
     assert [change for change in gitx.diff(project, "HEAD", tree) if change.path != ".gitattributes"] == changed
 
 
+def test_what_an_open_merge_brings_from_the_main_branch_is_old(project):
+    """After a conflict the merge waits for its commit. Until then every line of the others counted as a change of this chat."""
+    write(project, "a.py", b"a = 1\n")
+    save(project)
+    git(project, "checkout", "-qb", "work")
+    write(project, "a.py", b"a = 2\n")
+    save(project)
+    git(project, "checkout", "-q", "main")
+    fork = git(project, "rev-parse", "HEAD").strip()
+    write(project, "a.py", b"a = 3\n")
+    write(project, "theirs.py", b"t = 1\n")
+    save(project)
+    theirs = git(project, "rev-parse", "HEAD").strip()
+    git(project, "checkout", "-q", "work")
+    assert gitx.base(project) == fork
+    git(project, "merge", "-q", "main", code=1)
+    write(project, "a.py", b"a = 4\n")
+    assert gitx.base(project) == theirs
+    assert [diff.path for diff in gitx.diff(project, theirs, gitx.work_tree(project))] == ["a.py"]
+    git(project, "commit", "-qam", "merge")
+    assert gitx.base(project) == theirs
+    git(project, "checkout", "-qb", "older", fork)  # and a branch that knows less of the main one takes nothing back
+    write(project, "b.py", b"b = 1\n")
+    save(project)
+    git(project, "checkout", "-q", "work")
+    git(project, "merge", "-q", "--no-commit", "--no-ff", "older")
+    assert gitx.base(project) == theirs
+
+
+def test_the_line_ends_of_the_working_folder_are_no_change(project):
+    """To save time git reads a new content from the working folder, when the index says that it lies there. With the attributes switched
+    off it does not translate the line ends of Windows then, and every line was a changed one after a merge."""
+    git(project, "config", "core.autocrlf", "false")
+    (project / ".gitattributes").write_text("* text=auto\n", encoding="utf-8")
+    text = "".join(f"x{number} = {number}\n" for number in range(50))
+    for age, content in ((60, text), (30, text.replace("x7 = 7", "x7 = 8"))):
+        (project / "a.py").write_bytes(content.replace("\n", "\r\n").encode())
+        os.utime(project / "a.py", (time.time() - age,) * 2)  # of a younger file git does not believe the index
+        git(project, "add", "-A")
+        git(project, "commit", "-qm", "x")
+    [found] = gitx.diff(project, "HEAD~1", "HEAD")
+    assert (found.path, found.added, found.removed) == ("a.py", {8}, 1)
+
+
 @pytest.mark.usefixtures("any_git")
 def test_a_file_is_binary_when_git_would_say_so_without_attributes(project):
     """A zero byte among the first 8000 decides, on both sides of the change."""

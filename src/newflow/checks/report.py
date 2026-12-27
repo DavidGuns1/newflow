@@ -78,6 +78,7 @@ class Report(_Stored):
     unknown: list[str]
     kit: str
     owner_skip: str = ""
+    gone: list[str] = field(default_factory=list)  # code that was taken out, as far as nothing similar has come for it
 
     def __post_init__(self) -> None:
         self.steps = [step if isinstance(step, Step) else Step(**step) for step in self.steps]
@@ -99,6 +100,7 @@ def render(report: Report) -> str:
     result = "PASSED" if report.ok else "FAILED"
     rows = [f"{result}{f' at `{failed.name}`' if failed else ''}: {report.change}, {report.seconds:.0f} s",
             *_listed("Tests that were changed, removed or switched off. Tell the owner why:", report.test_changes, 5),
+            *_listed("Code that is gone. Tell the owner what it did and why it went:", report.gone, 5),
             *map(_result, report.steps)]
     after = [_line(f"Interface {how}: {some(names)}") for how, names in report.interface.items() if names]
     if report.unknown:

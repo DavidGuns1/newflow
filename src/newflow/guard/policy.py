@@ -74,6 +74,10 @@ def _weaker(old: Snapshot, new: Snapshot, was: config.Config, now: config.Config
         before, after = getattr(was.limits, limit), getattr(now.limits, limit)
         if after < before:
             yield f"limits.{limit}: {before} -> {after}"
+    if was.git_lock and not now.git_lock:
+        yield "git_lock: true -> false"
+    for name in sorted({*now.asked} - {*was.asked}):
+        yield f"asked: {name}"
     for level in LEVELS:
         before, after = Counter(getattr(was, level)), Counter(getattr(now, level))
         for row in before - after:

@@ -71,9 +71,9 @@ class Shop:
         self.noticed = Step("proof", True, {"tests": [], "files": {PATH: "tests/x.py::test_x"}}, [], ["a copy was left behind"], 0.1)
         self.breaks = Step("mutation", True, {"killed": 3, "checked": 3, "possible": 9, "survivors": []}, [], [], 0.1)
 
-        def run(suite, where, *, coverage, timeout):
+        def run(suite, where, *, coverage, timeout, wanted):
             level = suite.paths[0].split("/")[1]
-            self.asked.append(SimpleNamespace(level=level, coverage=coverage, timeout=timeout, suite=suite, where=where))
+            self.asked.append(SimpleNamespace(level=level, coverage=coverage, timeout=timeout, wanted=wanted, suite=suite, where=where))
             return self.answers[level]
 
         def step(*args, **options):
@@ -400,6 +400,24 @@ def test_a_refactoring_leaves_the_interface_as_it_is(shop):
 
 
 # --- rules
+
+
+def test_code_that_is_gone_is_named(shop):
+    long = "".join(f"def f{number}():\n    return {number}\n" for number in range(8))
+    shop.commit({"src/long.py": long, "src/old.py": "def old():\n    return 1\n", "src/moved.py": f"# moved\n{long}", "notes.md": "a\n" * 9,
+                 "tests/unit/test_old.py": "def test_old():\n    pass\n"})
+    (shop.root / "src/old.py").unlink()
+    (shop.root / "tests/unit/test_old.py").unlink()
+    (shop.root / "src/moved.py").rename(shop.root / "src/there.py")
+    report = shop.check({"src/long.py": "".join(long.splitlines(keepends=True)[:6]), "notes.md": "a\n"}, change="refactor")
+    assert report.gone == ["src/long.py: 10 lines, 0 came for them", "src/old.py: the whole file, 2 lines"]
+
+
+def test_code_that_was_rewritten_is_not_gone(shop):
+    long = "".join(f"def f{number}():\n    return {number}\n" for number in range(8))
+    shop.commit({"src/long.py": long})
+    assert shop.check({"src/long.py": long.replace("return", "return 1 +")}).gone == []  # as many lines came
+    assert shop.check({"src/long.py": "".join(long.splitlines(keepends=True)[:7]) + "x = 1\n" * 1}).gone == []  # nine lines
 
 
 def test_weaker_rules_do_not_count_and_only_the_owner_allows_them(shop):

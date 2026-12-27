@@ -1,0 +1,16 @@
+Questions to every line you change, once, before you finish. Something wrong outside of these lines gets one line in your report, no repair:
+- Broken already, and nobody says so? "Works", but shows something untrue? Can a state get stuck for ever?
+- Dead: is something never called, never passed on, out of reach?
+- Speed and leaks: needless questions to the database or the network, something that only grows?
+- Is there a clearly better way than "as it was"?
+- Would the test fail if this code broke? Do names and comments tell the truth now?
+- Is there a helper for this already? The third copy becomes a shared one.
+- Is a repeat after a failure needed, and safe? Money and messages only after a look at what has happened.
+- "Unknown" or "failed": can the program find out by itself instead of asking a person?
+- Who fetches the same data already? No second loop beside it.
+- What if the program was off for a day? What if two do this at the same moment?
+- Does an open screen hear of the change at once?
+- Can one user see or change what belongs to another, also through a cache?
+- Does every new or changed query have an index for its filter and its order?
+- Another time zone, system, path, encoding, computer: still right?
+- Who else reads or writes this field, key or file? A changed rule changes there too.

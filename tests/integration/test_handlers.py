@@ -19,6 +19,7 @@ from newflow.flow import Flow
 from newflow.guard import gitlock
 from newflow.hooks import handlers
 from newflow.ides import Event, Reply
+from newflow.tokens import estimate
 from newflow.turn import lock, start
 
 
@@ -393,9 +394,10 @@ def test_a_lesson_comes_with_the_first_edit_of_a_file(world, monkeypatch):
 
 def test_the_reminder_comes_once(world):
     assert world.edit("README.md") == ""
-    text = world.edit("src/app.py")
+    text, questions = world.edit("src/app.py").split("\n\n")
     assert 'newflow recall "<' in text
     assert "\n" not in text
+    assert questions.startswith("Questions to every line")
     assert text.isascii()
     assert world.edit("src/b.py") == ""
     assert "newflow recall" in world.edit("src/b.py", "b")
@@ -404,9 +406,97 @@ def test_the_reminder_comes_once(world):
 
 def test_no_reminder_for_a_chat_that_has_asked(world):
     world.flow.add("recall", at=world.now, query="x", ids=[])
-    assert world.edit("src/app.py") == ""
+    assert "newflow recall" not in world.edit("src/app.py")
     world.flow.add("settled", by="done", until=world.now + 1)
     assert "newflow recall" in world.edit("src/app.py")
+
+
+def test_the_questions_to_a_change_come_once_and_only_with_code(world):
+    (world.root / ".newflow").mkdir(exist_ok=True)
+    (world.root / ".newflow" / "axes.md").write_text("- Does it go out through the proxy?\n", encoding="utf-8")
+    assert "Would the test fail" not in world.edit("notes.md")
+    said = world.edit("a.py")
+    assert "Would the test fail if this code broke?" in said
+    assert said.index("Would the test fail") < said.index("- Does it go out through the proxy?")
+    assert "Would the test fail" not in world.edit("b.py")
+    assert "Would the test fail" in world.edit("c.py", session="b")
+
+
+def test_the_questions_are_short():
+    text = (Path(handlers.__file__).parents[1] / "data" / "axes.md").read_text(encoding="utf-8")
+    assert estimate(text) <= 450
+    assert len(text.splitlines()) == 16
+
+
+# --- a subagent does not wait long ---
+
+
+def ask(world, tool: str = "shell", limit: float | None = None, agent: str = "x") -> str:
+    event = Event("claude", "before", "a", str(world.root), tool=tool, agent=agent, limit=limit)
+    return handlers.handle(event, world.root, world.flow, world.time).block
+
+
+def test_a_command_that_may_take_longer_than_the_cache_lives(world):
+    assert ask(world) == ""
+    assert ask(world, limit=240) == ""
+    said = ask(world, limit=241)
+    assert "belongs to the calling agent" in said
+    assert "at most 4 minutes" in said
+    assert ask(world, limit=0) == ""  # it goes on in the background
+    assert ask(world, tool="other", limit=600) == ""
+
+
+def test_the_calls_of_one_script_are_one_wait(world):
+    assert ask(world, tool="code") == ""
+    assert ask(world, limit=200) == ""
+    world.now += 100
+    assert "running for 100 s" in ask(world, limit=200)
+    assert ask(world, limit=140) == ""
+    assert ask(world, limit=200, agent="another") == ""
+    world.now += 81
+    assert "Return what you have now" in ask(world)
+    assert ask(world, tool="code") == ""  # the next script
+    assert ask(world, limit=200) == ""
+
+
+def test_a_script_says_itself_how_long_it_may_take(world):
+    """It can wait without any command, in a loop of its own, and then no other call tells of it."""
+    assert "at most 4 minutes for one command, and this one may take 10" in ask(world, tool="code", limit=600)
+    assert ask(world, limit=200) == ""  # it has not begun
+    assert ask(world, tool="code", limit=240) == ""
+
+
+@pytest.mark.parametrize("kind", ["after", "failed"])
+def test_after_a_script_every_command_counts_alone(world, kind):
+    ask(world, tool="code")
+    world.now += 200
+    assert "running for 200 s" in ask(world, limit=100)
+
+    def end(agent: str) -> Reply:
+        return handlers.handle(Event("claude", kind, "a", str(world.root), tool="code", agent=agent), world.root, world.flow, world.time)
+
+    assert end("another") == Reply()
+    assert "running for 200 s" in ask(world, limit=100)
+    assert end("x") == Reply()
+    world.now += 200
+    assert ask(world, limit=200) == ""
+    assert "at most 4 minutes" in ask(world, limit=300)
+
+
+def test_a_script_whose_end_nobody_reported_does_not_hold_for_ever(world):
+    ask(world, tool="code")
+    world.now += 479
+    assert "Return what you have now" in ask(world)
+    world.now += 2
+    assert ask(world, limit=200) == ""
+
+
+def test_what_is_asked_before_a_command_is_no_edit(world):
+    world.write("a.py")
+    before = len(world.flow.rows())
+    ask(world, limit=10)
+    assert world.edits() == set()
+    assert len(world.flow.rows()) == before
 
 
 def test_a_broken_hint_is_recorded_and_takes_nothing_with_it(world, monkeypatch):

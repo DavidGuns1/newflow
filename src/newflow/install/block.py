@@ -8,6 +8,7 @@ from newflow.brain import notes
 from newflow.catalog import library
 from newflow.config import Config
 from newflow.errors import NewflowError
+from newflow.hooks import asked
 from newflow.ides import Piece
 
 START, END = "<!-- newflow start -->", "<!-- newflow end -->"
@@ -18,6 +19,9 @@ LANGUAGES = {"ru": "Russian", "en": "English"}
 
 
 def pieces(root: Path, config: Config) -> list[Piece]:
+    # There the hook brings the rules with the words of the owner, and the other chats must not see them
+    if config.asked and asked.counting(root):
+        return []
     agents, claude = _file(root, "AGENTS.md"), _file(root, "CLAUDE.md")
     found = [Piece("AGENTS.md", "block", render(root, config), START, END)]
     if agents != claude and not _imports(textio.read_text(claude) or ""):

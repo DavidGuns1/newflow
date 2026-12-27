@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from newflow import paths, proc, textio, tools
+from newflow import gitx, paths, proc, textio, tools
 from newflow.checks import analysers, baseline, static
 from newflow.checks import gitleaks as looking
 from newflow.checks.analysers import NOT_USED, Finding
@@ -207,13 +207,25 @@ def test_what_a_newer_version_finds_in_old_code_holds_nobody(project, newer, pro
     assert [place.name.split("-")[0] for place in (paths.project_state(project) / "cache").iterdir()] == ["ruff"]
 
 
-def test_an_old_key_is_not_forgiven_so_nobody_looks_for_it_in_the_old_code(project, newer, programs):
+def test_an_old_key_beside_the_change_holds_nobody_and_is_named(project, newer, programs):
     write(project, "src/key.py", f"TOKEN = '{KEY}'\n")
     for args in (["add", "."], ["commit", "-q", "-m", "x"]):
         subprocess.run(["git", *args], cwd=project, check=True)
-    [failure] = newer({"src/new.py": "x = 1\n"}).failures
-    assert failure.startswith("src/key.py:1: gitleaks github-pat: ")
+    result = newer({"src/new.py": "x = 1\n"})
+    assert result.ok
+    [note] = [note for note in result.notes if "key" in note]
+    assert note.startswith("1 places in files that this change does not touch look like a key or a password: src/key.py:1.")
     assert sorted(started(programs)) == ["gitleaks", "ruff", "ruff"]
+    result = newer({"src/new.py": f"x = '{KEY}'\n"})
+    assert [failure.split(": gitleaks")[0] for failure in result.failures] == ["src/new.py:1"]
+
+
+def test_an_old_key_in_a_file_of_the_change_holds_it(project, newer):
+    write(project, "src/key.py", f"TOKEN = '{KEY}'\n")
+    for args in (["add", "."], ["commit", "-q", "-m", "x"]):
+        subprocess.run(["git", *args], cwd=project, check=True)
+    [failure] = newer({"src/key.py": f"TOKEN = '{KEY}'\nx = 1\n"}).failures
+    assert failure.startswith("src/key.py:1: gitleaks github-pat: ")
 
 
 def test_only_as_many_old_errors_are_forgiven_as_there_were(newer):
@@ -727,7 +739,72 @@ def test_semgrep_without_a_language_it_knows(project, programs, monkeypatch):
 
 def test_semgrep_that_looked_at_no_file_says_so(project, programs):
     programs["semgrep"] = semgrep(scanned=())  # one line in .semgrepignore is enough
-    assert step(project, "semgrep").notes == ["semgrep looked at no file: .semgrepignore, or its own list of tests and foreign code"]
+    _, _, notes = static._analyse(project, gitx.work_tree(project), config("semgrep").static)
+    assert notes == ["semgrep looked at no file: .semgrepignore, or its own list of tests and foreign code"]
+
+
+def seen_by_semgrep(programs):
+    return [word.partition("=")[2] for call in programs["calls"] if call[0] == "semgrep" for word in call if word.startswith("--include=")]
+
+
+def test_semgrep_looks_only_at_the_files_of_the_change(project, programs):
+    programs["semgrep"] = semgrep(scanned=("src/new.py",))
+    write(project, "src/other.py", "x = 1\n")
+    gitx.git(project, "add", "-A")
+    gitx.git(project, "commit", "-qm", "x")
+    write(project, "src/new.py", "y = 2\n")
+    write(project, "tool", "#!/usr/bin/env python\n")  # semgrep knows by the first line what it is
+    result = static.run(project, config("semgrep"), baseline.load(None), "HEAD")
+    assert sorted(seen_by_semgrep(programs)) == ["/src/new.py", "/tool"]
+    assert result.notes == []
+    programs["calls"].clear()
+    static.findings(project, [Analyser("semgrep")])  # without a change all of them
+    assert [call[0] for call in programs["calls"] if call[0] == "semgrep"] == ["semgrep"]
+    assert seen_by_semgrep(programs) == []
+
+
+def test_semgrep_from_a_folder_of_its_own(project, programs):
+    programs["semgrep"] = semgrep(scanned=("a.py",))
+    for name in ("web/a.py", "src/b.py"):
+        write(project, name, "y = 2\n")
+    static.run(project, Config(static=(Analyser("semgrep", cwd="web"),)), baseline.load(None), "HEAD")
+    # It counts from the folder of the repository, and in a copy of an older state, which is none, from the one where it runs
+    assert seen_by_semgrep(programs) == ["/web/a.py", "/a.py"]
+
+
+def test_a_changed_file_that_semgrep_leaves_out_is_named(project, programs):
+    programs["semgrep"] = semgrep(scanned=(str(Path("src", "new.py")),))
+    for name in ("src/new.py", "src/hidden.py", "tests/unit/check_new.py", "notes.md"):
+        write(project, name, "y = 2\n")
+    assert static.run(project, config("semgrep"), baseline.load(None), "HEAD").notes == [
+        "semgrep looked at none of src/hidden.py: .semgrepignore, or its own list of tests and foreign code"]
+
+
+def test_semgrep_has_nothing_to_do_without_a_change(project, programs):
+    result = static.run(project, config("semgrep"), baseline.load(None), "HEAD")
+    assert (result.ok, result.notes, [call for call in programs["calls"] if call[0] == "semgrep"]) == (True, [], [])
+
+
+@pytest.mark.parametrize("names", [["src/a[1].py"], [f"src/n{number}.py" for number in range(101)]])
+def test_semgrep_looks_at_everything_when_the_names_do_not_fit(project, programs, names):
+    programs["semgrep"] = semgrep()
+    for name in names:
+        write(project, name, "y = 2\n")
+    static.run(project, config("semgrep"), baseline.load(None), "HEAD")
+    assert "semgrep" in [call[0] for call in programs["calls"]]
+    assert seen_by_semgrep(programs) == []
+
+
+@pytest.mark.parametrize("names", [["src/new.py"], ["src/a[1].py"], [f"src/n{number}.py" for number in range(101)]])
+def test_an_old_error_beside_the_change_holds_nobody(project, programs, names):
+    single = {"code": 3, "level": "warn", "type": ["PartialParsing", []], "message": "Syntax error", "path": "src/app.py"}
+    old = {"check_id": "x.shell-true", "path": "src/app.py", "start": {"line": 1}, "extra": {"message": "Dangerous."}}
+    programs["semgrep"] = semgrep([old, {**old, "path": names[0]}], [single], scanned=("src/app.py", *names))
+    for name in names:
+        write(project, name, "y = 2\n")
+    result = static.run(project, config("semgrep"), baseline.load(None), "HEAD")
+    assert [line.partition(":")[0] for line in result.failures] == [names[0]]
+    assert not [note for note in result.notes if "src/app.py" in note]
 
 
 def test_semgrep_names_a_file_it_cannot_read_and_fails_for_anything_else(project, programs):

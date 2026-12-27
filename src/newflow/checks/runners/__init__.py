@@ -6,7 +6,7 @@ Every runner is a module of this package with the same `run`, started through th
 import os
 import re
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from importlib import import_module
 from pathlib import Path
@@ -44,8 +44,11 @@ class TestRun:
 
 
 def run(suite: Suite, where: Path, *, coverage: bool, only: Sequence[str] = (), stop_first: bool = False,
-        timeout: float, env: Mapping[str, str] = {}) -> TestRun:
-    """Run one suite of the project in `where`. `timeout` includes the commands in `before`; `env` wins over the one of the suite."""
+        timeout: float, env: Mapping[str, str] = {}, wanted: Collection[str] | None = None) -> TestRun:
+    """Run one suite of the project in `where`. `timeout` includes the commands in `before`; `env` wins over the one of the suite.
+
+    `wanted`: whoever needs the lines of these files only says so. Files that no test touches are then left out where that costs time.
+    """
     if suite.runner not in CHOICES["runner"]:
         raise NewflowError(f"unknown test runner: {suite.runner}", f"one of {', '.join(CHOICES['runner'])}")
     began = time.monotonic()
@@ -56,7 +59,9 @@ def run(suite: Suite, where: Path, *, coverage: bool, only: Sequence[str] = (), 
             return TestRun(False, [], done.out, done.seconds, broken=f"`{command}` has to work before the tests, but it "
                            f"{ended(done, timeout)}:\n{tail(done.out)}")
     runner = import_module(f"{__name__}.{suite.runner}")
-    found: TestRun = runner.run(suite, where, coverage=coverage, only=only, stop_first=stop_first, timeout=left(began, timeout), env=env)
+    more = {"wanted": wanted} if suite.runner == "pytest" else {}
+    found: TestRun = runner.run(suite, where, coverage=coverage, only=only, stop_first=stop_first, timeout=left(began, timeout), env=env,
+                                **more)
     return replace(found, seconds=time.monotonic() - began, output=COLOUR.sub("", found.output),
                    cases=[replace(case, message=COLOUR.sub("", case.message)) for case in found.cases])
 

@@ -23,6 +23,7 @@ from newflow.config import Config, Suite
 from newflow.errors import NewflowError
 from newflow.flow import Flow
 from newflow.guard import gitlock
+from newflow.hooks import asked
 from newflow.install import block, machine, pieces
 
 INSTALL = "newflow install"
@@ -152,6 +153,9 @@ def _errors() -> Answer:
 
 
 def _block(root: Path, settings: Config) -> Answer:
+    if asked.counting(root):
+        size = tokens.estimate(block.render(root, settings))
+        return "ok", f"{size} tokens, only in a chat that the owner begins with «Новый FLOW»", ""
     parts = block.pieces(root, settings)
     lost = [piece.path for piece in parts if not pieces.present(root, piece)]
     if "AGENTS.md" in lost:
@@ -165,8 +169,10 @@ def _block(root: Path, settings: Config) -> Answer:
 
 
 def _ide(root: Path, name: str) -> Answer:
-    adapter = ides.get(name)
-    if missing := [piece.path for piece in adapter.pieces() if not pieces.present(root, piece)]:
+    adapter, waiting = ides.get(name), asked.counting(root)
+    if waiting and name not in waiting:
+        return "ok", f"not wanted here: it cannot wait for the words of the owner, see `asked` in {config.FILE}", ""
+    if missing := [piece.path for piece in ides.pieces(adapter, waiting) if not pieces.present(root, piece)]:
         return "fail", f"missing or changed: {', '.join(missing)}", INSTALL
     live = f"run live: {adapter.checked}" if adapter.checked else "never run live by the makers of the kit"
     flow = Flow(root)
@@ -182,6 +188,8 @@ def _ide(root: Path, name: str) -> Answer:
 
 
 def _lock(root: Path) -> Answer:
+    if not gitlock.is_wanted(root):
+        return "ok", f"not wanted here: git_lock = false in {config.FILE}", ""
     if trouble := gitlock.status(root):
         return "fail", trouble, INSTALL
     return "ok", "the main branch is guarded", ""
@@ -350,6 +358,8 @@ def _mutation(able: Able, suites: Sequence[Suite]) -> Answer:
 
 
 def _ci(root: Path) -> Answer:
+    if not gitlock.is_wanted(root):
+        return "ok", f"not wanted here: git_lock = false in {config.FILE}", ""
     if "github.com" not in (gitx.try_git(root, "remote", "-v") or ""):
         return "ok", "not needed, the project has no remote on GitHub", ""
     folder = root / ".github" / "workflows"

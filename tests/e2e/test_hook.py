@@ -151,7 +151,7 @@ def test_the_life_of_a_chat_in_cursor(installed):
     assert "newflow recall" in json.loads(answer)["additional_context"]
     assert silent(hook("cursor", {**base, "hook_event_name": "stop", "status": "aborted", "loop_count": 0}, installed))
     assert [(row.kind, row.session, row.ide) for row in rows(installed)] == [
-        (kind, "chat-1", "cursor") for kind in ("start", "dirty", "edit", "dirty", "reminded")]
+        (kind, "chat-1", "cursor") for kind in ("start", "dirty", "edit", "dirty", "reminded", "axes")]
     assert errors() == ""
 
 

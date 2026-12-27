@@ -20,6 +20,7 @@ from newflow.checks import baseline, gitleaks
 from newflow.config import Config
 from newflow.errors import NewflowError
 from newflow.guard import gitlock, policy
+from newflow.hooks import asked
 from newflow.ides import Adapter, Piece
 from newflow.install import block, detect, machine, pieces, preflight, survey
 
@@ -179,6 +180,12 @@ def _renew(root: Path, dry_run: bool, private_brain: bool, missing: Mapping[str,
     preflight.no_room(root, _parts(root, settings, []), *NOTES)
     new_here = not paths.project_state(root).exists()
     missing = {} if dry_run else {**missing, **machine.bring(settings)}
+    busy = survey.changed(root)
+    surplus = _surplus(root, settings)
+    if surplus and not dry_run:
+        preflight.no_commit(root)
+        for piece in surplus:
+            pieces.remove(root, piece)
     parts = _parts(root, settings, [])
     # Without the library the block would lose the rules of Ponytail
     lost = [part for part in parts if not pieces.present(root, part) and (part.path != "AGENTS.md" or library.active("ponytail"))]
@@ -186,10 +193,10 @@ def _renew(root: Path, dry_run: bool, private_brain: bool, missing: Mapping[str,
     if lost:
         preflight.no_commit(root)
     title = f"NEWFLOW is in this project already, {'renewed: ' + names if lost else 'and its files are as they should be'}"
+    without = f"what the settings do not want any more goes from {survey.some([piece.path for piece in surplus])}"
     if dry_run:
-        yield from ["dry run: nothing was changed", title.replace("renewed", "would renew and commit")]
+        yield from ["dry run: nothing was changed", title.replace("renewed", "would renew and commit"), *([without] if surplus else [])]
         return
-    busy = survey.changed(root)
     left = _ours(root, busy)  # by an installation that was interrupted, or because there is a key in it
     if left:
         found = survey.look(root)
@@ -197,15 +204,16 @@ def _renew(root: Path, dry_run: bool, private_brain: bool, missing: Mapping[str,
     told = [line for part in lost for line in _write(root, part, renew=True)]
     if not settings.brain_in_git:
         views.write(root)
-    kit = {os.path.normcase(part.path) for part in parts}
-    yield from [title, *told]  # now, because the next call finds our text there already and knows nothing of the copies
+    kit = {os.path.normcase(part.path) for part in [*parts, *surplus]}
+    yield from [title, *([without] if surplus else [])]
+    yield from told  # now, because the next call finds our text there already and knows nothing of the copies
     states = [name for name in survey.changed(root) if os.path.normcase(name) in kit]
     if clean := [name for name in states if name not in busy or name in left]:
         try:
             yield _commit(root, RENEWED, clean)
         except NewflowError as error:  # the next call commits them
             missing["the commit"] = machine.reason(error)
-    if mixed := [part.path for part in lost if part.path in states and part.path not in clean]:
+    if mixed := [part.path for part in [*lost, *surplus] if part.path in states and part.path not in clean]:
         yield f"not committed, because they hold other changes as well: {survey.some(mixed)}"
     failed = yield from _computer(root, parts, missing)
     yield from [*(_by_hand() if new_here else []), _last_line(failed)]
@@ -213,10 +221,10 @@ def _renew(root: Path, dry_run: bool, private_brain: bool, missing: Mapping[str,
 
 def uninstall(root: Path, *, dry_run: bool = False) -> list[str]:
     folder = pieces.place(root, config.FILE).parent
-    parts = [*(piece for adapter in _adapters() for piece in adapter.pieces()),
-             Piece("AGENTS.md", "block", "", block.START, block.END), Piece("CLAUDE.md", "block", "", block.IMPORT_START, block.IMPORT_END),
+    parts = [Piece("AGENTS.md", "block", "", block.START, block.END), Piece("CLAUDE.md", "block", "", block.IMPORT_START, block.IMPORT_END),
              Piece(policy.CI, "own", ""), Piece(".gitattributes", "block", "", START, END), Piece(".gitignore", "block", "", START, END)]
     try:
+        parts = [*(piece for adapter in _adapters() for piece in _form(root, ides.forms(adapter))), *parts]
         there = [piece for piece in parts if pieces.found(root, piece)]
         rest = pieces.written(root) - {piece.path for piece in there}  # of an IDE whose description is gone or changed
         there += [piece for piece in (Piece(name, "own", "") for name in sorted(rest)) if pieces.found(root, piece)]
@@ -260,6 +268,14 @@ def _adapters() -> list[Adapter]:
     return [ides.get(name) for name in dict.fromkeys((*ides.NAMES, *described))]
 
 
+def _form(root: Path, forms: Sequence[list[Piece]]) -> list[Piece]:
+    """The one that lies there. The settings may say something else by now, or be broken. In doubt the largest."""
+    def is_there(form: list[Piece]) -> bool:
+        return all(pieces.present(root, piece) for piece in form if piece.how == "json" and pieces.found(root, piece))
+
+    return next(filter(is_there, forms), forms[0])
+
+
 def _parts(root: Path, settings: Config, rules: Sequence[str]) -> list[Piece]:
     """`rules`: what the survey adds to .gitignore. What it added before stays, because git does not show these files any more."""
     private = [] if settings.brain_in_git else ["/brain/"]  # the pictures too; not `brain/`, which means a folder of that name anywhere
@@ -267,14 +283,39 @@ def _parts(root: Path, settings: Config, rules: Sequence[str]) -> list[Piece]:
     found = [Piece(".gitignore", "block", ignored, START, END)]
     if settings.brain_in_git:
         found.append(Piece(".gitattributes", "block", "brain/log.md merge=union", START, END))
-    found += [piece for adapter in _adapters() for piece in adapter.pieces()]
+    waiting = _waiting(root, settings)
+    # The other IDEs cannot wait for these words, and their chats would get the kit without being asked
+    found += [piece for adapter in _adapters() if not waiting or adapter.name in waiting for piece in ides.pieces(adapter, waiting)]
     found += block.pieces(root, settings)
     found += [Piece(".newflow/.gitignore", "own", "local/\n"), Piece(config.VERSION, "own", f"{__version__}\n")]
-    if "github.com" in (gitx.try_git(root, "remote", "-v") or ""):  # `doctor` asks the same
+    if _guarded(root, settings) and "github.com" in (gitx.try_git(root, "remote", "-v") or ""):  # `doctor` asks the same
         found.append(Piece(policy.CI, "own", policy.ci_file(settings.main)))
     if config.load(root) != settings:
         found.append(Piece(config.FILE, "own", config.dumps(settings)))
     return found
+
+
+def _waiting(root: Path, settings: Config) -> tuple[str, ...]:
+    """The IDEs that wait for the owner's words. `settings` may not be written yet, then they name none."""
+    return asked.counting(root) if settings.asked else ()
+
+
+def _guarded(root: Path, settings: Config) -> bool:
+    return settings.git_lock or (config.load(root) is not None and gitlock.is_wanted(root))
+
+
+def _surplus(root: Path, settings: Config) -> list[Piece]:
+    """What an earlier call has written and these settings do not want: it would reach the chats that work without the kit."""
+    waiting = _waiting(root, settings)
+    usual = [piece for name in waiting for piece in ides.pieces(ides.get(name)) if piece.how == "json"]
+    there = [piece for piece in usual if pieces.present(root, piece)]
+    if waiting:
+        there += [piece for adapter in _adapters() if adapter.name not in waiting for piece in ides.pieces(adapter)]
+        there += [Piece("AGENTS.md", "block", "", block.START, block.END),
+                  Piece("CLAUDE.md", "block", "", block.IMPORT_START, block.IMPORT_END)]
+    if not _guarded(root, settings):
+        there.append(Piece(policy.CI, "own", ""))
+    return [piece for piece in there if pieces.found(root, piece)]
 
 
 def _rules_of_block(root: Path) -> list[str]:
@@ -341,7 +382,7 @@ def _computer(root: Path, parts: Sequence[Piece], missing: Mapping[str, str]) ->
     code = any(name not in kit and not name.startswith((".newflow/", "brain/")) for name in names) or bool(preflight.code_in_brain(names))
     steps: dict[str, Callable[[], list[str]]] = {
         "the code map of Graphify": partial(machine.code_map, root, code), "newflow on PATH": machine.on_path,
-        "the lock of the main branch": partial(gitlock.install, root), "the list of experts": machine.read_library}
+        "the lock of the main branch": partial(gitlock.wanted, root), "the list of experts": machine.read_library}
     for name, step in steps.items():
         try:
             yield from step()

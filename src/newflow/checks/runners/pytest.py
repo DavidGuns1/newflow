@@ -8,7 +8,7 @@ import shlex
 import shutil
 import tempfile
 import time
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -46,7 +46,7 @@ class Log:
 
 
 def run(suite: Suite, where: Path, *, coverage: bool, only: Sequence[str], stop_first: bool, timeout: float,
-        env: Mapping[str, str]) -> TestRun:
+        env: Mapping[str, str], wanted: Collection[str] | None = None) -> TestRun:
     began = time.monotonic()
     cwd = where / suite.cwd
     files = _files(suite, cwd, only)
@@ -81,7 +81,7 @@ def run(suite: Suite, where: Path, *, coverage: bool, only: Sequence[str], stop_
         result = TestRun(False, list(log.cases.values()) if log else [], done.out, done.seconds)
         result.broken = _broken(log, done, timeout, install_command(python, where, named=bool(suite.python)))
         if coverage and log and not (result.broken or log.running):
-            _add_lines(result, suite, where, [*python, str(DATA / "coverage_lines.py")], folder, env, left(began, timeout))
+            _add_lines(result, suite, where, [*python, str(DATA / "coverage_lines.py")], folder, env, left(began, timeout), wanted)
     result.ok = not (done.code or result.broken) and bool(result.cases) and all(case.status != "failed" for case in result.cases)
     return result
 
@@ -200,9 +200,11 @@ def _broken(log: Log | None, done: proc.Result, timeout: float, install: str) ->
 
 
 def _add_lines(result: TestRun, suite: Suite, where: Path, command: Sequence[str], folder: Path, env: Mapping[str, str],
-               timeout: float) -> None:
+               timeout: float, wanted: Collection[str] | None) -> None:
     root = os.path.realpath(where)  # coverage knows files by their real names
-    (folder / "files").write_text(json.dumps(list(_sources(Path(root)))), encoding="utf-8")
+    # A file that no test has loaded is known only if it stands here, and each costs about 13 ms: minutes in a project with thousands
+    files = _sources(Path(root)) if wanted is None else (str(Path(root, name)) for name in wanted if name.endswith(".py"))
+    (folder / "files").write_text(json.dumps(list(files)), encoding="utf-8")
     done = proc.run([*command, str(folder), root], where / suite.cwd, env=env, timeout=timeout)
     if done.code:
         result.broken = f"the executed lines are not known, coverage {ended(done, timeout)}:\n{tail(done.out)}"

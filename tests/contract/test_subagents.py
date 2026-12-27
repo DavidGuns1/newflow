@@ -38,11 +38,11 @@ def test_the_adapter_hands_them_to_the_installer(ide):
 
 
 @pytest.mark.parametrize("ide", NAMES)
-def test_every_file_names_when_to_use_it_and_no_model(ide):
+def test_every_file_names_when_to_use_it(ide):
     for name, piece in zip(NAMES_OF_BOTH, subagents.pieces(ide), strict=True):
         head, text = fields(piece)
         assert head.get("name", name) == name
-        assert "model" not in head  # the subagent works with the model of the chat
+        assert ("model" in head) == (ide == "claude")  # elsewhere the subagent works with the model of the chat
         assert estimate(str(head["description"])) <= 45  # it is in the context of every chat
         assert text.strip().startswith("You ")
         assert piece.body.endswith("\n")
@@ -52,7 +52,7 @@ def test_every_file_names_when_to_use_it_and_no_model(ide):
 def test_only_the_keys_that_the_ide_knows():
     keys = {ide: [set(fields(piece)[0]) for piece in subagents.pieces(ide)] for ide in NAMES}
     assert keys == {
-        "claude": [{"name", "description"}, {"name", "description", "tools"}],
+        "claude": [{"name", "description", "model", "effort", "hooks"}, {"name", "description", "tools", "model", "effort", "hooks"}],
         "codex": [{"name", "description"}] * 2,
         "cursor": [{"name", "description"}, {"name", "description", "readonly"}],
         "opencode": [{"description", "mode"}, {"description", "mode", "permission"}],  # the keys of version 1, version 2 reads them too
@@ -77,4 +77,35 @@ def test_what_both_are_told(ide):
         assert text.index("newflow show <role>") < text.index("model")
         for wish in ("Ignore the model", "in English", "calling agent", "report its message and stop"):
             assert wish in text
-        assert estimate(text) <= 300
+        assert estimate(text) <= 330
+
+
+def test_the_writer_is_cheap_and_the_one_who_looks_at_it_is_thorough():
+    writer, reviewer = (fields(piece)[0] for piece in subagents.pieces("claude"))
+    assert (writer["model"], writer["effort"]) == ("sonnet", "medium")
+    assert (reviewer["model"], reviewer["effort"]) == ("opus", "high")
+
+
+def test_the_hook_that_keeps_them_from_waiting():
+    for piece in subagents.pieces("claude"):
+        head = str(piece.body).split("\n---\n")[0]
+        assert head.endswith("""
+hooks:
+  PreToolUse:
+    - matcher: "Bash|PowerShell|REPL"
+      hooks:
+        - type: command
+          command: "newflow hook claude"
+          timeout: 30
+  PostToolUse:
+    - matcher: "REPL"
+      hooks:
+        - type: command
+          command: "newflow hook claude"
+          timeout: 30
+  PostToolUseFailure:
+    - matcher: "REPL"
+      hooks:
+        - type: command
+          command: "newflow hook claude"
+          timeout: 30""")

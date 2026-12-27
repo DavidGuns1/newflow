@@ -62,7 +62,7 @@ class Program:
         self.costs = 1.0  # seconds of one run
         self.around = lambda call, run: run  # to let something else happen
 
-    def __call__(self, suite, where, *, coverage, only=(), stop_first=False, timeout, env=None):
+    def __call__(self, suite, where, *, coverage, only=(), stop_first=False, timeout, env=None, wanted=None):
         text = (where / "src/app.py").read_text(encoding="utf-8")
         call = SimpleNamespace(suite=suite, where=where, text=text, coverage=coverage, only=list(only), stop_first=stop_first,
                                timeout=timeout, broken=text != self.original, thread=threading.get_ident())

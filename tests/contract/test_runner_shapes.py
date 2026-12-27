@@ -20,7 +20,9 @@ def test_fields():
 @pytest.mark.parametrize("runner", ["pytest", "command", "vitest", "jest", "node", "playwright"])
 def test_every_runner_takes_what_the_common_call_passes_on(runner):
     common = inspect.signature(runners.run).parameters
-    assert list(common) == ["suite", "where", "coverage", "only", "stop_first", "timeout", "env"]
-    assert {name: common[name].default for name in ("only", "stop_first", "env")} == {"only": (), "stop_first": False, "env": {}}
+    assert list(common) == ["suite", "where", "coverage", "only", "stop_first", "timeout", "env", "wanted"]
+    assert {name: common[name].default for name in ("only", "stop_first", "env", "wanted")} == {
+        "only": (), "stop_first": False, "env": {}, "wanted": None}
     own = inspect.signature(import_module(f"newflow.checks.runners.{runner}").run).parameters
-    assert {name: value.kind for name, value in own.items()} == {name: value.kind for name, value in common.items()}
+    assert {name: value.kind for name, value in own.items()} == {
+        name: value.kind for name, value in common.items() if name != "wanted" or runner == "pytest"}  # only there files cost time

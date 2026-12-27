@@ -64,7 +64,8 @@ class Trials:
             if languages.isdisjoint(READS.get(suite.runner, languages)):
                 continue
             try:
-                run: TestRun = place.run(suite, coverage=True, timeout=max(1.0, self.end - monotonic()))
+                run: TestRun = place.run(suite, coverage=True, timeout=max(1.0, self.end - monotonic()),
+                                         wanted={one.path for one in self.waiting})
             except NewflowError as error:
                 run = TestRun(False, [], "", 0.0, broken=error.message)
             passed, failing = (frozenset(case.id for case in run.cases if case.status == status) for status in ("passed", "failed"))
@@ -83,8 +84,8 @@ class Trials:
                     "loaded from another place: an editable install, a link of a workspace, an old build"]
         return []
 
-    def helpers(self) -> int:
-        """How many copies besides the first one are worth the time to make them."""
+    def helpers(self, cost: float = 0.0) -> int:
+        """How many copies besides the first one are worth the time to make them. `cost`: seconds for one; they are made one by one."""
         work = 0.0
         for one in self.waiting[-self.quota:]:
             for group in self.groups:
@@ -92,7 +93,8 @@ class Trials:
                     chosen = set(tests)
                     others = sum(case.seconds for case in group.run.cases if chosen and case.id not in chosen)
                     work += max(1.0, group.run.seconds - others)
-        return min(WORKERS, os.cpu_count() or 1, self.quota, 1 + int(work / WORTH)) - 1
+        best = max(1, int((work / cost) ** 0.5)) if cost else WORKERS  # where the time for the copies and for the work is least
+        return min(WORKERS, os.cpu_count() or 1, self.quota, 1 + int(work / WORTH), best) - 1
 
     def _rehearse(self, place: Copy) -> str:
         """What goes wrong with all the tests that the breaks need."""

@@ -99,12 +99,20 @@ def ruled(root: Path, path: str, commit: str = "") -> str | None:
     return _decoded(read(root, commit, path), path) if commit else _ruled(root, path, _main_refs(root))
 
 
+def on_main(root: Path) -> bool:
+    """Whether the kit is on the main branch. Then `ruled` answers the same until that branch moves."""
+    return any(_object(root, f"{ref}:{SETTINGS}") for ref in _main_refs(root))
+
+
 def base(root: Path) -> str | None:
     """The newest commit that counts as old: where HEAD left the main branch, or the state before the installation if that is newer."""
     if head(root) is None:
         return None
     main = _main_refs(root)
     fork = _answer(root, "merge-base", "HEAD", *main)  # what the server has on main is old as well
+    if _object(root, "MERGE_HEAD"):  # a merge that is not finished yet: what it brings from the main branch is not the work of this one
+        other = _answer(root, "merge-base", "MERGE_HEAD", *main)
+        fork = other if other and (fork is None or _is_ancestor(root, fork, other)) else fork
     before = _commit_before_installation(root, main)
     if before and (fork is None or _is_ancestor(root, fork, before)) and _is_ancestor(root, before, "HEAD"):
         return before
@@ -172,7 +180,9 @@ def _diff(root: Path, old: str, new: str) -> tuple[FileDiff, ...]:
     empty = EMPTY[len(old or new)] if old + new and _whole(old, new) else git(root, "hash-object", "-t", "tree", "--stdin")
     args = ("diff-tree", "-r", "-M", "-z", "--raw", "-p", "-U0", "--ignore-submodules=none", old or empty, new or empty)
     # GIT_ATTR_SOURCE (since git 2.41) switches .gitattributes off; for whatever else hides lines there is `_hidden_lines`
-    out = _output(root, args, env={"GIT_ATTR_SOURCE": empty, "GIT_DIFF_OPTS": ""})
+    # An index that does not exist: with ours git would read the new content from the working folder, with the line ends that it has there
+    env = {"GIT_ATTR_SOURCE": empty, "GIT_DIFF_OPTS": "", "GIT_INDEX_FILE": str(common_dir(root) / "newflow-no-index")}
+    out = _output(root, args, env=env)
 
     # First the list ":mode mode id id status", path and, for a rename, new path, each with a zero byte. Then the patches in the same order.
     listed, _, patch = out.partition(b"\0\0")

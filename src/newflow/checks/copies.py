@@ -14,7 +14,7 @@ import stat
 import sys
 import tempfile
 import time
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -68,12 +68,12 @@ class Copy:
             folder = folder.parent
 
     def run(self, suite: Suite, *, coverage: bool = False, only: Sequence[str] = (), stop_first: bool = False,
-            timeout: float) -> runners.TestRun:
+            timeout: float, wanted: Collection[str] | None = None) -> runners.TestRun:
         """`runners.run` in the copy. The PYTHONPATH of the suite and ours both count."""
         own = [entry.removeprefix("PYTHONPATH=") for entry in suite.env if entry.startswith("PYTHONPATH=")]
         python = os.pathsep.join(filter(None, [*own, self.env["PYTHONPATH"]]))
         return runners.run(suite, self.path, coverage=coverage, only=only, stop_first=stop_first, timeout=timeout,
-                           env={**self.env, "PYTHONPATH": python})
+                           env={**self.env, "PYTHONPATH": python}, wanted=wanted)
 
 
 @contextmanager

@@ -8,7 +8,7 @@ import pytest
 
 from newflow import ides, paths
 from newflow.errors import NewflowError
-from newflow.ides import Event
+from newflow.ides import Event, Reply
 
 CLAUDE = {"session_id": "abc123", "transcript_path": "/Users/x/.claude/t.jsonl", "cwd": "/Users/x/project", "permission_mode": "default"}
 CURSOR = {
@@ -66,6 +66,30 @@ def test_claude_search(tool, given):
     assert (event.kind, event.tool, event.query, event.paths) == ("after", "search", given["pattern"], ())
 
 
+def test_claude_message_of_the_owner():
+    assert claude("UserPromptSubmit", prompt="Новый FLOW") == Event("claude", "prompt", "abc123", "/Users/x/project", prompt="Новый FLOW")
+
+
+@pytest.mark.parametrize(("tool", "given", "wanted"), [
+    ("Bash", {"command": "pytest", "timeout": 600_000}, {"tool": "shell", "limit": 600.0}),
+    ("PowerShell", {"command": "pytest"}, {"tool": "shell", "limit": None}),
+    ("Bash", {"command": "pytest", "timeout": 600_000, "run_in_background": True}, {"tool": "shell", "limit": 0.0}),
+    ("REPL", {"code": "await Bash({command: 'x'})"}, {"tool": "code", "limit": None}),
+    ("REPL", {"code": "await Bash({command: 'x'})", "timeout": 600_000}, {"tool": "code", "limit": 600.0})])
+def test_claude_before_a_command_of_a_subagent(tool, given, wanted):
+    event = claude("PreToolUse", tool_name=tool, tool_input=given, agent_id="a1", agent_type="newflow-specialist")
+    assert event == Event("claude", "before", "abc123", "/Users/x/project", agent="a1", **wanted)
+    refused = json.loads(ides.get("claude").answer(event, Reply(block="too long")))["hookSpecificOutput"]
+    assert refused == {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "too long"}
+    assert ides.get("claude").answer(event, Reply()) == ""
+
+
+@pytest.mark.parametrize(("name", "kind"), [("PostToolUse", "after"), ("PostToolUseFailure", "failed")])
+def test_claude_end_of_a_script(name, kind):
+    event = claude(name, tool_name="REPL", tool_input={"code": "1"}, agent_id="a1")
+    assert (event.kind, event.tool, event.agent) == (kind, "code", "a1")
+
+
 def test_claude_stop():
     fields = {"last_assistant_message": "Done", "background_tasks": [], "session_crons": []}
     assert claude("Stop", stop_hook_active=False, **fields) == Event("claude", "stop", "abc123", "/Users/x/project")
@@ -73,7 +97,7 @@ def test_claude_stop():
 
 
 def test_what_claude_code_sends_besides():
-    for name in ("PreToolUse", "SubagentStop", "UserPromptSubmit", "SomethingNew"):
+    for name in ("SubagentStop", "SomethingNew"):
         assert claude(name, tool_name="Bash", tool_input={"command": "ls"}).kind == "ignore"
     assert claude("PostToolUse", tool_name="mcp__memory__write", tool_input={"file_path": "/x"}).tool == "other"
 

@@ -25,6 +25,7 @@ from newflow.mask import COLOUR
 
 AT_ONCE = 4
 LONGEST = 600.0  # seconds for one program
+MANY = 100  # files of a change that are named one by one
 TESTS = ("**/tests/**", "**/test/**", "test_*.py", "*_test.py", "conftest.py")
 RULES = {  # ending of a file -> folder of semgrep rules
     ".py": "python", ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript", ".cjs": "javascript", ".ts": "typescript",
@@ -126,7 +127,7 @@ class Job:
     folder: Path  # temporary, for settings and reports
     at: Path  # where the programs work: in the project, or in a copy of it with the files of another tree
     env: Mapping[str, str]  # what they need in a copy
-    changed: Sequence[str] = ()  # the files that this change has written
+    changed: Sequence[str] | None = None  # the files that this change has written, None: there is no change, everything is looked at
     notes: list[str] = field(default_factory=list)
     secret: set[tuple[str, int]] = field(default_factory=set)  # path and line of every key, of a false alarm too: they are not shown
 
@@ -334,24 +335,58 @@ def _some(names: Iterable[str]) -> str:
 
 
 def _semgrep(job: Job) -> Iterable[Finding]:
-    endings = {posixpath.splitext(path)[1] or posixpath.basename(path) for path in map(str.lower, job.files)}
+    endings = set(map(_ending, job.files))
     rules = [tools.in_one_file(folder) for folder in tools.semgrep_rules({RULES[ending] for ending in endings if ending in RULES})]
     if not rules:
         job.notes.append("semgrep has no rules for the languages of this project")
         return
+    only = _of_the_change(job)
+    if only == []:
+        return
     command = [*tools.python_tool("semgrep"), "scan", "--json", "--quiet", "--jobs", str(AT_ONCE)]
+    # Not as targets: then it would forget .semgrepignore. The path begins where the repository does, in a copy without one in our folder
+    for path in only or ():
+        command += dict.fromkeys(f"--include=/{name}" for name in (posixpath.normpath(posixpath.join(job.analyser.cwd, path)), path))
     answer = job.report([*command, *(word for rule in rules for word in ("--config", str(rule))), *job.targets], "--output", FIRST_USE)
-    if not answer["paths"]["scanned"]:
-        job.notes.append("semgrep looked at no file: .semgrepignore, or its own list of tests and foreign code")
+    seen = {posixpath.normpath(path.replace(os.sep, "/")) for path in answer["paths"]["scanned"]}
+    # It always leaves tests out, so to name them would say nothing
+    unseen = [path for path in only or () if path not in seen and _ending(path) in RULES
+              and {"test", "tests"}.isdisjoint(path.split("/"))]
+    if unseen or only is None and not seen:
+        job.notes.append(f"semgrep looked at {f'none of {_some(unseen)}' if unseen else 'no file'}: .semgrepignore, or its own list of "
+                         "tests and foreign code")
+
+    def ours(name: str) -> bool:
+        """An old error beside the change is not news, also when semgrep has looked at more than the change."""
+        return job.changed is None or job.place(name) in job.changed
+
     for error in answer["errors"]:
         if "path" not in error:
             raise NewflowError(error["message"], FIRST_USE)
-        job.notes.append(f"semgrep did not understand all of {error['path'].replace(os.sep, '/')}")
-    for row in answer["results"]:
+        if ours(error["path"]):
+            job.notes.append(f"semgrep did not understand all of {error['path'].replace(os.sep, '/')}")
+    for row in filter(lambda row: ours(row["path"]), answer["results"]):
         rule = row["check_id"].rpartition(f".{rules[0].parent.name}.")[2]  # before it stands where the rules lie on this computer
         if rule not in NOT_USED:
             sure = not _for_auditors(row["extra"].get("metadata", {}))
             yield Finding("semgrep", rule, row["path"], row["start"]["line"], "", row["extra"]["message"], sure)
+
+
+def _ending(path: str) -> str:
+    return posixpath.splitext(path.lower())[1] or posixpath.basename(path.lower())
+
+
+def _of_the_change(job: Job) -> list[str] | None:
+    """The files to look at, from the folder of the analyser. None: all of them.
+
+    The rules of semgrep look at one file at a time, so it finds nothing new in the others, and in a project with thousands of files it
+    needs many minutes for them. Which of these files are code is for semgrep to say: it also knows a script without an ending.
+    """
+    if job.changed is None:
+        return None
+    names = [posixpath.relpath(path, job.analyser.cwd) for path in job.changed]
+    names = [name for name in names if not name.startswith("../")]
+    return None if len(names) > MANY or any(re.search(r"[*?\[\]{}!\\]", name) for name in names) else names  # it takes them for patterns
 
 
 def _for_auditors(rule: Mapping[str, Any]) -> bool:
@@ -406,7 +441,7 @@ def _gitleaks(job: Job) -> Iterable[Finding]:
                "--exit-code", "0", "--report-format", "json"]
     leaks = job.report(command, "--report-path", FIRST_USE, codes=(0,))
     large: list[str] = []
-    changed = gitleaks.contents(job.root, {job.files[path]: ("", path) for path in job.changed}, large)
+    changed = gitleaks.contents(job.root, {job.files[path]: ("", path) for path in job.changed or ()}, large)
     leaks += gitleaks.behind_nul(job.root, changed, large, options=["--ignore-gitleaks-allow"])
     if large:
         job.notes.append(f"not looked through for keys, too large: {_some(large)}")

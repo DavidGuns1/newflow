@@ -186,6 +186,40 @@ def test_a_second_time_changes_nothing(project):
     assert "already" in lines[1]
 
 
+def test_a_project_that_gets_a_second_way_of_working_later(project):
+    git(project, "remote", "add", "origin", "https://github.com/a/b.git")
+    put(project, "CLAUDE.md", "# Mine\n")
+    put(project, ".claude/settings.json", '{\n  "model": "opus"\n}\n')
+    git(project, "add", ".")
+    git(project, "commit", "-qm", "mine")
+    installed(project)
+    assert "autoMemoryEnabled" in (project / ".claude/settings.json").read_text(encoding="utf-8")
+    assert (project / policy.CI).exists()
+    file = project / config.FILE
+    file.write_text('asked = ["claude"]\ngit_lock = false\n' + file.read_text(encoding="utf-8"), encoding="utf-8")
+    assert "as they should be" in "\n".join(installer.install(project)), "nobody has accepted it yet"
+    assert (project / policy.CI).exists()
+    assert "@AGENTS.md" in (project / "CLAUDE.md").read_text(encoding="utf-8")
+    git(project, "-c", "core.hooksPath=/dev/null", "commit", "-qam", "the owner has accepted it")
+    before = everything(project, ".git/")
+    assert "would" in "\n".join(installer.install(project, dry_run=True))
+    assert everything(project, ".git/") == before
+    lines = "\n".join(installer.install(project))
+    assert "what the settings do not want any more goes from .claude/settings.json, " in lines
+    assert not any((project / name).exists() for name in ("AGENTS.md", ".codex", ".cursor", ".opencode"))
+    settings = json.loads((project / ".claude/settings.json").read_text(encoding="utf-8"))
+    assert settings["model"] == "opus"
+    assert "UserPromptSubmit" in settings["hooks"]
+    assert "autoMemoryEnabled" not in settings
+    assert (project / "CLAUDE.md").read_text(encoding="utf-8") == "# Mine\n"
+    assert not (project / policy.CI).exists()
+    assert not (project / ".git/hooks/pre-push").exists()
+    assert git(project, "status", "--short") == ""
+    count = len(subjects(project))
+    assert "as they should be" in "\n".join(installer.install(project))
+    assert len(subjects(project)) == count
+
+
 @pytest.mark.parametrize("state", ["no git", "clean", "uncommitted", "installed"])
 def test_a_dry_run_touches_nothing(project, sandbox, state):
     if state == "no git":

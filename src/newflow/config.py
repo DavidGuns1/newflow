@@ -12,8 +12,10 @@ CHOICES = {
     "tool": ("ruff", "mypy", "tsc", "eslint", "semgrep", "gitleaks", "command"),
     "updates": ("ask", "off"),
 }
+ON_REQUEST = ("claude",)  # its hooks see what the owner writes
 FILE = ".newflow/config.toml"
 LISTS = ("static", "unit", "integration", "contract", "e2e")
+RARE = ("git_lock", "asked")  # stand in the file only where they differ from what is usual
 VERSION = ".newflow/version"  # of the kit that wrote its files in the project last
 HEAD = """\
 # Settings of NEWFLOW for this project.
@@ -60,6 +62,8 @@ class Config:
     language: str = "ru"
     share: bool = True
     brain_in_git: bool = True
+    git_lock: bool = True  # False: nothing guards the main branch and GitHub checks nothing, because others work there without the kit
+    asked: tuple[str, ...] = ()  # IDEs in which a chat works with the kit only after the words of the owner, see hooks/asked.py
     limits: Limits = Limits()
     static: tuple[Analyser, ...] = ()
     unit: tuple[Suite, ...] = ()
@@ -98,6 +102,8 @@ def parse(text: str) -> Config:
     if "ci_setup" in data:
         raise NewflowError(f"{FILE}: ci_setup: unknown key", "write it as [ci] with setup = [...]")
     config: Config = _convert(Config, {**data, "ci_setup": list(ci.setup)}, FILE)
+    if unknown := [name for name in config.asked if name not in ON_REQUEST]:
+        raise NewflowError(f"{FILE}: asked: {unknown[0]!r} cannot wait for the words of the owner", f"possible: {', '.join(ON_REQUEST)}")
     return config
 
 
@@ -118,6 +124,8 @@ def dumps(config: Config) -> str:
             data["limits"] = asdict(value)
         elif field.name == "ci_setup":
             data |= {"ci": {"setup": value}} if value else {}
+        elif field.name in RARE:
+            data |= {field.name: value} if value != field.default else {}
         elif not isinstance(value, tuple):
             data[field.name] = value
         elif value:  # an empty list in the file would forbid adding [[unit]] by hand

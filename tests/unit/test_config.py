@@ -9,7 +9,7 @@ from newflow.config import Analyser, Config, Limits, Suite, dumps, parse
 from newflow.errors import NewflowError
 
 FULL = Config(
-    main="release/1.x", language="en", share=False, brain_in_git=False,
+    main="release/1.x", language="en", share=False, brain_in_git=False, git_lock=False, asked=("claude",),
     limits=Limits(unit_lines=85, mutation_killed=70, mutants=30, minutes=20),
     static=(Analyser("ruff"), Analyser("command", cwd="бэкенд", paths=("src", "папка с пробелом"), command='go vet "./..."')),
     unit=(Suite("pytest"), Suite(
@@ -85,7 +85,7 @@ def test_a_mistake_is_named(text, named):
     ("[[unit]]\nrunner = 'pytset'", "pytest, vitest, jest, node, playwright, command"),
     ("[[static]]\ntool = 'flake8'", "ruff, mypy, tsc, eslint, semgrep, gitleaks, command"),
     ("[limits]\nx = 1", "unit_lines, mutation_killed, mutants, minutes"),
-    ("x = 1", "main, language, share, brain_in_git, limits, static, unit, integration, contract, e2e, ci"),
+    ("x = 1", "main, language, share, brain_in_git, git_lock, asked, limits, static, unit, integration, contract, e2e, ci"),
     ("[unit]\nrunner = 'pytest'", "[[unit]]"),
     ("[ci]\nsetup = 'npm ci'", '["a", "b"]'),
     ('main = "C:\\Users"', "/"),

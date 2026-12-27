@@ -77,6 +77,19 @@ def test_which_tests_ran_and_which_lines_they_executed(shop):
     assert 20 not in run.by_line["calc.py"]
 
 
+def test_a_file_that_no_test_loads_costs_time_only_when_it_is_asked_for(shop):
+    def lines(*wanted):
+        run = runners.run(Suite("pytest", paths=("tests",), python=sys.executable), shop, coverage=True, timeout=300, wanted=wanted)
+        assert run.ok, run.output
+        return run
+    run = lines("calc.py", "gone.py", "README.md")
+    assert "unused.py" not in run.executable
+    assert {"calc.py", "tool.py"} <= set(run.executable), "what a test has loaded is always known"
+    assert (run.executed["calc.py"], "gone.py" in run.executable) == (lines("unused.py").executed["calc.py"], False)
+    run = lines("unused.py")
+    assert (run.executed["unused.py"], run.executable["unused.py"]) == (set(), {4, 5})
+
+
 @pytest.mark.parametrize(("only", "ran"), [
     ([TWO], [TWO]),
     ([RUSSIAN, ADD], [ADD, RUSSIAN]),

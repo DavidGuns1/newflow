@@ -38,12 +38,13 @@ def main(ide: str) -> int:
         return 0
 
     from newflow.flow import Flow
-    from newflow.hooks import handlers
+    from newflow.hooks import asked, handlers
 
     flow, called, ended = Flow(root), partial(_called, entered, computed), threading.Event()
     threading.Thread(target=_watch, args=(event, flow, called, ended), daemon=True).start()
     try:
-        answer = adapter.answer(event, handlers.handle(event, root, flow, called))
+        reply = asked.heard(event, root, flow, called)
+        answer = adapter.answer(event, handlers.handle(event, root, flow, called) if reply is None else reply)
     finally:
         ended.set()
         flow.close()  # ends a hint that is late, too
