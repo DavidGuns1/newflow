@@ -54,6 +54,19 @@ def test_the_necessary_commands_are_named():
     assert {*cli.OWNER, "doctor"} <= commands(README)
 
 
+def test_the_coordinator_leaves_the_edits_to_subagents():
+    """«A small change needs none of this» and «Fix the real ones»: a real coordinator edited code itself 189 times in a day, nearly always
+    a few lines at a time. So what is small has a size, and a row of small ones is none.
+    Who has no subagents, or was told to work alone, still has to know what to do."""
+    flow = ROOT.joinpath("src/newflow/data/flow.md").read_text(encoding="utf-8")
+    for text in (BLOCK, flow):
+        assert "a really small one (one file, up to 10 lines)" in text and "several in a row go to a subagent" in text
+        assert "as many as there are independent pieces" in text
+        assert "work alone" in text and "o subagents here" in text
+    assert "needs none of this" not in flow and "Fix the real ones" not in flow
+    assert "or you are the subagent? Then the edits are yours." in BLOCK  # it reads the same file
+
+
 def test_the_ai_knows_before_its_first_test_what_will_be_asked():
     """A real model wrote one good test for a repair, of the wrong kind, and heard that only from the first `newflow done`."""
     assert "unit tests execute the changed lines, integration and e2e tests reach each changed file" in BLOCK

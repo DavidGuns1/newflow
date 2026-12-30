@@ -15,7 +15,7 @@ Installation, step by step: [INSTALL.md](INSTALL.md)
 Сама установка — это две команды в папке проекта, если на компьютере уже есть git и [uv](https://docs.astral.sh/uv/getting-started/installation/):
 
 ```sh
-uv tool install --python 3.13 "git+https://github.com/DavidGuns1/newflow@v0.1.4"
+uv tool install --python 3.13 "git+https://github.com/DavidGuns1/newflow@v0.1.5"
 newflow install
 ```
 
